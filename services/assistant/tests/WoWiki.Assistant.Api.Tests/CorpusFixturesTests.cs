@@ -31,35 +31,30 @@ public sealed class CorpusFixturesTests
     [Theory]
     [InlineData("evaluation-dev.json", "dev-")]
     [InlineData("evaluation-held-out.json", "held-")]
-    public void EvaluationSplitHasBilingualCasesWithVerifiableGoldEvidence(string fileName, string idPrefix)
+    public void EvaluationSplitHasEnglishCasesWithVerifiableGoldEvidence(string fileName, string idPrefix)
     {
         using var split = ReadFixture(fileName);
         using var snapshot = ReadFixture("classes.json");
         var records = snapshot.RootElement.EnumerateArray().ToDictionary(record => $"classes:{record.GetProperty("id").GetString()}");
         var families = split.RootElement.EnumerateArray().ToArray();
-        var cases = families.SelectMany(family => family.GetProperty("cases").EnumerateArray().Select(testCase =>
-            (Outcome: family.GetProperty("outcome").GetString(), Language: testCase.GetProperty("language").GetString()))).ToArray();
+        var cases = families.SelectMany(family => family.GetProperty("cases").EnumerateArray()).ToArray();
+        var outcomes = families.Select(family => family.GetProperty("outcome").GetString()).ToArray();
 
         Assert.Equal(12, families.Length);
         Assert.Equal(24, cases.Length);
         Assert.Equal(12, families.Select(family => family.GetProperty("family").GetString()).Distinct().Count());
-        foreach (var language in new[] { "en", "tr" })
-        {
-            Assert.Equal(6, cases.Count(testCase => testCase == ("answerable", language)));
-            Assert.Equal(3, cases.Count(testCase => testCase == ("ambiguous", language)));
-            Assert.Equal(3, cases.Count(testCase => testCase == ("unsupported", language)));
-        }
+        Assert.Equal(6, outcomes.Count(outcome => outcome == "answerable"));
+        Assert.Equal(3, outcomes.Count(outcome => outcome == "ambiguous"));
+        Assert.Equal(3, outcomes.Count(outcome => outcome == "unsupported"));
 
         foreach (var family in families)
         {
             var variants = family.GetProperty("cases").EnumerateArray().ToArray();
-            Assert.Equal(new[] { "en", "tr" }, variants.Select(variant => variant.GetProperty("language").GetString()));
+            Assert.Equal(2, variants.Length);
             Assert.All(variants, variant =>
             {
-                var language = variant.GetProperty("language").GetString();
-                var id = variant.GetProperty("id").GetString();
-                Assert.StartsWith(idPrefix, id);
-                Assert.EndsWith($"-{language}", id);
+                Assert.Equal("en", variant.GetProperty("language").GetString());
+                Assert.StartsWith(idPrefix, variant.GetProperty("id").GetString());
                 Assert.False(string.IsNullOrWhiteSpace(variant.GetProperty("question").GetString()));
                 Assert.False(string.IsNullOrWhiteSpace(variant.GetProperty("acceptedAnswer").GetString()));
             });

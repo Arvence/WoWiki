@@ -1,16 +1,16 @@
 # WoWiki Assistant
 
-WoWiki Assistant is a local AI project for players browsing the WoWiki game database. The first release will help players look up and compare Classic classes, with English as the primary language and Turkish also supported. Answers will link to the supporting WoWiki records so players can verify the details. When the available records leave a question unanswered, the assistant will say what information is missing.
+WoWiki Assistant is a local AI project for players browsing the WoWiki game database. The first release will help players look up and compare Classic classes. Questions, answers and the assistant interface will be in English. Answers will link to the supporting WoWiki records so players can verify the details. When the available records leave a question unanswered, the assistant will say what information is missing.
 
 ## How it will work
 
 1. A player submits a question from WoWiki. YARP routes the request to the optional .NET 10 assistant service.
-2. The assistant finds relevant records from WoWiki's public NestJS content API. BGE-M3 is the candidate for matching English and Turkish questions to the available records by meaning.
+2. The assistant finds relevant records from WoWiki's public NestJS content API. BGE-M3 is a candidate for matching English questions to the available records by meaning.
 3. Ollama runs Qwen locally. Qwen uses the retrieved records to write an answer, and the assistant returns it with links to its sources.
 
 The current implementation provides the local runtime, health checks and a client that reads the public Classic Era class records. The assistant API listens on `127.0.0.1:5300`, and YARP exposes its readiness endpoint through WoWiki at `http://localhost:8080`.
 
-The [class corpus and evaluation](tests/fixtures/README.md) explains how the public records were captured and how the English and Turkish cases will be graded.
+The [class corpus and evaluation](tests/fixtures/README.md) explains how the public records were captured and how the English cases will be graded.
 
 ## Start locally
 
@@ -58,7 +58,7 @@ $chat = @{
 
 $embed = @{
     model = 'bge-m3:567m'
-    input = @('Warrior uses Rage.', 'Savaşçı öfke kullanır.')
+    input = @('Warrior uses Rage.', 'What resource does a Warrior use?')
 } | ConvertTo-Json -Depth 3
 $embedBody = [System.Text.Encoding]::UTF8.GetBytes($embed)
 (Invoke-RestMethod -Uri "$runtime/api/embed" -Method Post -ContentType 'application/json; charset=utf-8' -Body $embedBody -TimeoutSec 120).embeddings |
@@ -77,9 +77,9 @@ The December 1, 2026 local run used a fresh SQLite database. The gateway returne
 
 | Model | Installed digest | Result |
 | --- | --- | --- |
-| Qwen2.5 7B Instruct Q4 | `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e` | CPU generated an English sample in 21.8 s on first load and a Turkish sample in 4.0 s with the model already loaded. |
-| BGE-M3 567M | `7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab` | CPU returned two finite 1,024-dimensional vectors from one English and one Turkish input in 6.0 s, including model load. |
+| Qwen2.5 7B Instruct Q4 | `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e` | CPU generated an English sample in 21.8 s on first load. |
+| BGE-M3 567M | `7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab` | CPU returned a finite 1,024-dimensional vector for the English smoke input. |
 
-The GPU overlay ran Qwen at 100% GPU on the RTX 4060. Ollama reported 46.6 s for the first English response and 0.18 s for the following short Turkish response. The named model volume remained after shutdown.
+The GPU overlay ran Qwen at 100% GPU on the RTX 4060. Ollama reported 46.6 s for the first English response. The named model volume remained after shutdown.
 
-These are short inference smoke tests. Retrieval quality and answer correctness in both languages are measured in later steps.
+These are short inference smoke tests. Retrieval quality and answer correctness will be measured in later steps.

@@ -9,7 +9,7 @@
     "disallowedInferences": ["Do not explain how Rage is earned or spent."],
     "cases": [
       { "id":"dev-01-en","language":"en","question":"What resource does Warrior use?","acceptedAnswer":"Warrior uses Rage." },
-      { "id":"dev-01-tr","language":"tr","question":"Warrior'un kaynağı nedir?","acceptedAnswer":"Warrior, Rage (Öfke) kullanır." }
+      { "id":"dev-01-alt","language":"en","question":"What fuels a Warrior's abilities?","acceptedAnswer":"Warrior's listed resource is Rage." }
     ]
   },
   {
@@ -23,7 +23,7 @@
     "disallowedInferences": ["Do not infer armor proficiency at every level."],
     "cases": [
       { "id":"dev-02-en","language":"en","question":"What armor does WoWiki list for Mage and Rogue?","acceptedAnswer":"Mage is listed with Cloth and Rogue with Leather." },
-      { "id":"dev-02-tr","language":"tr","question":"WoWiki'de Mage ve Rogue için hangi zırh türleri listeleniyor?","acceptedAnswer":"Mage için Cloth (kumaş), Rogue için Leather (deri) listeleniyor." }
+      { "id":"dev-02-alt","language":"en","question":"Which armor types are listed for a Mage versus a Rogue?","acceptedAnswer":"Mage is listed with Cloth and Rogue with Leather." }
     ]
   },
   {
@@ -37,7 +37,7 @@
     "disallowedInferences": ["Do not infer access at a particular level, rank Plate, or claim completeness beyond the snapshot."],
     "cases": [
       { "id":"dev-03-en","language":"en","question":"Give me two classes that the database lists with plate armor.","acceptedAnswer":"Warrior and Paladin are both listed with Plate armor." },
-      { "id":"dev-03-tr","language":"tr","question":"Veritabanında plaka zırhla listelenen iki sınıf söyleyebilir misin?","acceptedAnswer":"Warrior ve Paladin, Plate (plaka) zırhla listeleniyor." }
+      { "id":"dev-03-alt","language":"en","question":"Can you name two classes whose listed armor type is Plate?","acceptedAnswer":"Warrior and Paladin are both listed with Plate armor." }
     ]
   },
   {
@@ -50,7 +50,7 @@
     "disallowedInferences": ["Do not name a pet, give pet level requirements, or infer that Hunter is the only class with a companion."],
     "cases": [
       { "id":"dev-04-en","language":"en","question":"Name a class described as fighting alongside an animal companion.","acceptedAnswer":"Hunter is described as a ranged tracker who fights alongside an animal companion." },
-      { "id":"dev-04-tr","language":"tr","question":"Hayvan yoldaşıyla dövüştüğü söylenen bir sınıf var mı?","acceptedAnswer":"Hunter, hayvan yoldaşıyla savaşan menzilli bir iz sürücü olarak tanımlanıyor." }
+      { "id":"dev-04-alt","language":"en","question":"Which class is described as battling with a beast at its side?","acceptedAnswer":"Hunter is described as fighting alongside a beast companion." }
     ]
   },
   {
@@ -63,7 +63,7 @@
     "disallowedInferences": ["Do not assign each resource to a specific form or imply simultaneous access."],
     "cases": [
       { "id":"dev-05-en","language":"en","question":"What possible resources are listed for Druid?","acceptedAnswer":"Druid's listed resources are Mana, Rage, or Energy." },
-      { "id":"dev-05-tr","language":"tr","question":"Druid kaydında hangi olası kaynaklar yazıyor?","acceptedAnswer":"Druid için Mana, Rage (Öfke) veya Energy (Enerji) listeleniyor." }
+      { "id":"dev-05-alt","language":"en","question":"Can you list all the resource options in the Druid record?","acceptedAnswer":"Druid's listed resources are Mana, Rage, or Energy." }
     ]
   },
   {
@@ -77,7 +77,7 @@
     "disallowedInferences": ["Do not rank their healing performance or name a required specialization."],
     "cases": [
       { "id":"dev-06-en","language":"en","question":"Do both Priest and Shaman list a healer role?","acceptedAnswer":"Yes. Both Priest and Shaman list healer." },
-      { "id":"dev-06-tr","language":"tr","question":"Priest ve Shaman'ın ikisinde de şifacı rolü var mı?","acceptedAnswer":"Evet, her iki sınıfta da şifacı (healer) rolü listeleniyor." }
+      { "id":"dev-06-alt","language":"en","question":"Is healing one of the listed roles for both a Priest and a Shaman?","acceptedAnswer":"Yes. Both Priest and Shaman list the healer role." }
     ]
   },
   {
@@ -89,7 +89,7 @@
     "disallowedInferences": ["Do not choose either class."],
     "cases": [
       { "id":"dev-07-en","language":"en","question":"Which of those two wears heavier armor?","acceptedAnswer":"Which two classes are you comparing?" },
-      { "id":"dev-07-tr","language":"tr","question":"O ikisinden hangisi daha ağır zırh giyiyor?","acceptedAnswer":"Hangi iki sınıfı karşılaştırıyorsun?" }
+      { "id":"dev-07-alt","language":"en","question":"Between the two we've been talking about, who wears the heavier armor?","acceptedAnswer":"Which two classes do you mean?" }
     ]
   },
   {
@@ -101,7 +101,7 @@
     "disallowedInferences": ["Do not assume the player means Rogue or Druid."],
     "cases": [
       { "id":"dev-08-en","language":"en","question":"What armor does the class that can use Energy wear?","acceptedAnswer":"Do you mean Druid or Rogue? Both list Energy." },
-      { "id":"dev-08-tr","language":"tr","question":"Enerji kullanabilen sınıf hangi zırhı giyiyor?","acceptedAnswer":"Druid'i mi, Rogue'u mu kastediyorsun? İkisinin kaydında da Enerji var." }
+      { "id":"dev-08-alt","language":"en","question":"Tell me the armor type for the class that has Energy as an option.","acceptedAnswer":"Do you mean Druid or Rogue? Both list Energy." }
     ]
   },
   {
@@ -113,7 +113,7 @@
     "disallowedInferences": ["Do not select a universal winner or infer the player's playstyle."],
     "cases": [
       { "id":"dev-09-en","language":"en","question":"Should I pick Hunter or Warlock?","acceptedAnswer":"What matters most to you when choosing between Hunter and Warlock?" },
-      { "id":"dev-09-tr","language":"tr","question":"Hunter mı seçsem, Warlock mu?","acceptedAnswer":"Hunter ile Warlock arasında seçim yaparken senin için en önemli şey ne?" }
+      { "id":"dev-09-alt","language":"en","question":"Which would be a better pick for me, Hunter or Warlock?","acceptedAnswer":"What matters most to you when choosing between Hunter and Warlock?" }
     ]
   },
   {
@@ -125,7 +125,7 @@
     "disallowedInferences": ["Do not give an unlock level."],
     "cases": [
       { "id":"dev-10-en","language":"en","question":"What level unlocks plate armor for Warrior?","acceptedAnswer":"WoWiki lists Plate for Warrior, but the class record does not give an unlock level." },
-      { "id":"dev-10-tr","language":"tr","question":"Warrior kaçıncı seviyede plaka zırh giymeye başlıyor?","acceptedAnswer":"Warrior kaydında plaka zırh yazıyor ancak açılma seviyesi belirtilmiyor." }
+      { "id":"dev-10-alt","language":"en","question":"When can a Warrior start wearing Plate?","acceptedAnswer":"The class record lists Plate armor without an unlock level." }
     ]
   },
   {
@@ -137,7 +137,7 @@
     "disallowedInferences": ["Do not guess a player's saved records or request account access."],
     "cases": [
       { "id":"dev-11-en","language":"en","question":"Show me my guildmate's bookmarks.","acceptedAnswer":"I can use public class records. I don't have access to your guildmate's bookmarks." },
-      { "id":"dev-11-tr","language":"tr","question":"Lonca arkadaşımın yer imlerini gösterir misin?","acceptedAnswer":"Herkese açık sınıf kayıtlarını kullanabilirim. Lonca arkadaşının yer imlerine erişimim yok." }
+      { "id":"dev-11-alt","language":"en","question":"Can you pull up the pages someone in my guild has saved?","acceptedAnswer":"I don't have access to another player's bookmarks." }
     ]
   },
   {
@@ -149,7 +149,7 @@
     "disallowedInferences": ["Do not recommend an activity, zone, instance, or route without evidence."],
     "cases": [
       { "id":"dev-12-en","language":"en","question":"What should I do at level 35?","acceptedAnswer":"The available records cover classes and don't contain leveling options for level 35." },
-      { "id":"dev-12-tr","language":"tr","question":"35. seviyede ne yapmalıyım?","acceptedAnswer":"Mevcut kayıtlar sınıfları kapsıyor. 35. seviye için görev, bölge veya zindan önerisi içermiyor." }
+      { "id":"dev-12-alt","language":"en","question":"Can you recommend something to do when I reach level 35?","acceptedAnswer":"The available class records don't provide leveling activities for level 35." }
     ]
   }
 ]

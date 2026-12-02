@@ -10,7 +10,7 @@
     "disallowedInferences": ["Do not generalize to what a player can do in every build."],
     "cases": [
       { "id":"held-01-en","language":"en","question":"Paladin and Shaman both heal. Which of these two also has tank in its listed roles?","acceptedAnswer":"Paladin lists tank. Shaman lists healer and damage." },
-      { "id":"held-01-tr","language":"tr","question":"Paladin ve Shaman'ın ikisi de şifacı. Bu ikisinden hangisinin kaydında tank rolü de var?","acceptedAnswer":"Tank rolü Paladin'in kaydında var. Shaman için şifacı ve hasar rolleri listeleniyor." }
+      { "id":"held-01-alt","language":"en","question":"Between Shaman and Paladin, which one is also listed as a tank?","acceptedAnswer":"Paladin lists tank. Shaman lists healer and damage." }
     ]
   },
   {
@@ -23,7 +23,7 @@
     "disallowedInferences": ["Do not name specific spells, talents, rotations, or schools beyond the three listed."],
     "cases": [
       { "id":"held-02-en","language":"en","question":"Which three types of magic does WoWiki mention in Mage's class description?","acceptedAnswer":"Arcane, fire, and frost." },
-      { "id":"held-02-tr","language":"tr","question":"WoWiki'nin Mage açıklamasında hangi üç büyü türü geçiyor?","acceptedAnswer":"Arcane (gizem), Fire (ateş) ve Frost (buz)." }
+      { "id":"held-02-alt","language":"en","question":"Which kinds of magic are named in WoWiki's entry for Mage?","acceptedAnswer":"The description names arcane, fire, and frost magic." }
     ]
   },
   {
@@ -37,7 +37,7 @@
     "disallowedInferences": ["Do not infer resource costs or regeneration rates."],
     "cases": [
       { "id":"held-03-en","language":"en","question":"How do Rogue and Warlock differ in their listed resource?","acceptedAnswer":"Rogue uses Energy and Warlock uses Mana." },
-      { "id":"held-03-tr","language":"tr","question":"Rogue ile Warlock'un kullandığı kaynaklar nasıl farklı?","acceptedAnswer":"Rogue, Energy (Enerji) kullanır. Warlock, Mana kullanır." }
+      { "id":"held-03-alt","language":"en","question":"Compare the resource that Rogue uses with the one Warlock uses.","acceptedAnswer":"Rogue uses Energy, and Warlock uses Mana." }
     ]
   },
   {
@@ -51,7 +51,7 @@
     "disallowedInferences": ["Do not infer that Mail is available immediately or suggest gear."],
     "cases": [
       { "id":"held-04-en","language":"en","question":"What armor and resource are listed for Hunter?","acceptedAnswer":"Hunter is listed with Mail armor and Mana." },
-      { "id":"held-04-tr","language":"tr","question":"Hunter için hangi zırh türü ve kaynak listeleniyor?","acceptedAnswer":"Hunter için Mail (zincir zırh) ve Mana listeleniyor." }
+      { "id":"held-04-alt","language":"en","question":"Can you look up Hunter's armor type and resource together?","acceptedAnswer":"Hunter is listed with Mail armor and Mana." }
     ]
   },
   {
@@ -64,7 +64,7 @@
     "disallowedInferences": ["Do not name forms or invent level requirements."],
     "cases": [
       { "id":"held-05-en","language":"en","question":"How does the Druid description characterize its connection to nature?","acceptedAnswer":"Druid is a shapeshifter who draws healing and destructive power from nature." },
-      { "id":"held-05-tr","language":"tr","question":"Druid açıklamasına göre doğayla nasıl bir bağı var?","acceptedAnswer":"Druid şekil değiştirir. İyileştirme ve yıkıcı gücünü doğadan alır." }
+      { "id":"held-05-alt","language":"en","question":"According to the class entry, what powers does a Druid draw from nature?","acceptedAnswer":"Druid uses nature as a source of healing and destructive power." }
     ]
   },
   {
@@ -77,7 +77,7 @@
     "disallowedInferences": ["Do not give demon names or summon requirements."],
     "cases": [
       { "id":"held-06-en","language":"en","question":"Which class does WoWiki describe as a dark spellcaster that commands demons?","acceptedAnswer":"Warlock is described as the dark spellcaster that commands demons." },
-      { "id":"held-06-tr","language":"tr","question":"WoWiki hangi sınıfı iblislere hükmeden karanlık bir büyücü olarak tanımlıyor?","acceptedAnswer":"Warlock, iblislere hükmeden karanlık bir büyücü olarak tanımlanıyor." }
+      { "id":"held-06-alt","language":"en","question":"Which class is described as controlling demons and using shadow magic?","acceptedAnswer":"The description identifies Warlock." }
     ]
   },
   {
@@ -89,7 +89,7 @@
     "disallowedInferences": ["Do not pick an attribute without asking what the player means."],
     "cases": [
       { "id":"held-07-en","language":"en","question":"What does Mage use?","acceptedAnswer":"Are you asking about Mage's resource, armor, or magic?" },
-      { "id":"held-07-tr","language":"tr","question":"Mage ne kullanır?","acceptedAnswer":"Mage'in kaynağını mı, zırhını mı, büyülerini mi soruyorsun?" }
+      { "id":"held-07-alt","language":"en","question":"Can you tell me what a Mage uses?","acceptedAnswer":"Are you asking about Mage's resource, armor, or magic?" }
     ]
   },
   {
@@ -101,7 +101,7 @@
     "disallowedInferences": ["Do not assume another edition or imply its data is available."],
     "cases": [
       { "id":"held-08-en","language":"en","question":"Is Paladin's armor the same in that version as in Classic Era?","acceptedAnswer":"Which version are you comparing with Classic Era?" },
-      { "id":"held-08-tr","language":"tr","question":"Paladin'in zırhı o sürümde Classic Era'dakiyle aynı mı?","acceptedAnswer":"Classic Era ile hangi sürümü karşılaştırıyorsun?" }
+      { "id":"held-08-alt","language":"en","question":"Does Paladin wear the same armor in Classic Era and the other version?","acceptedAnswer":"Which other version do you mean?" }
     ]
   },
   {
@@ -113,7 +113,7 @@
     "disallowedInferences": ["Do not equate support with healer without clarifying the intended meaning."],
     "cases": [
       { "id":"held-09-en","language":"en","question":"Which classes count as support?","acceptedAnswer":"Do you mean support as a healer, or utility that helps a group in other ways?" },
-      { "id":"held-09-tr","language":"tr","question":"Hangi sınıflar destek sınıfı sayılıyor?","acceptedAnswer":"Destek derken şifacı rolünü mü, yoksa gruba başka şekillerde katkı sağlayan sınıfları mı kastediyorsun?" }
+      { "id":"held-09-alt","language":"en","question":"Can you suggest a class that fills a support role?","acceptedAnswer":"Do you mean healing or another kind of group utility?" }
     ]
   },
   {
@@ -125,7 +125,7 @@
     "disallowedInferences": ["Do not infer a tracking ability, an unlock level, or a trainer from the word tracker."],
     "cases": [
       { "id":"held-10-en","language":"en","question":"At what level does Hunter unlock beast tracking?","acceptedAnswer":"The Hunter class description does not give an unlock level for beast tracking." },
-      { "id":"held-10-tr","language":"tr","question":"Hunter hayvan izleme becerisini kaçıncı seviyede açıyor?","acceptedAnswer":"Hunter sınıf açıklamasında hayvan izleme becerisinin açılma seviyesi belirtilmiyor." }
+      { "id":"held-10-alt","language":"en","question":"When does a Hunter get the ability to track beasts?","acceptedAnswer":"The Hunter record doesn't give an unlock level for beast tracking." }
     ]
   },
   {
@@ -137,7 +137,7 @@
     "disallowedInferences": ["Do not invent a rotation or spell priority."],
     "cases": [
       { "id":"held-11-en","language":"en","question":"What spell rotation should a damage Paladin use?","acceptedAnswer":"WoWiki lists damage as a Paladin role, but this record doesn't provide a spell rotation." },
-      { "id":"held-11-tr","language":"tr","question":"Hasar oynayan Paladin hangi büyü rotasyonunu kullanmalı?","acceptedAnswer":"Paladin kaydında hasar rolü var ancak büyü rotasyonu verilmemiş." }
+      { "id":"held-11-alt","language":"en","question":"In what order should a Paladin cast spells while dealing damage?","acceptedAnswer":"The class record doesn't provide a spell rotation or casting priority." }
     ]
   },
   {
@@ -149,7 +149,7 @@
     "disallowedInferences": ["Do not infer Retail mechanics from a Classic Era class record."],
     "cases": [
       { "id":"held-12-en","language":"en","question":"Does Retail Mage use the same resource as Classic Era Mage?","acceptedAnswer":"The Classic Era Mage record lists Mana. These sources do not establish the Retail Mage resource." },
-      { "id":"held-12-tr","language":"tr","question":"Retail'deki Mage, Classic Era'dakiyle aynı kaynağı mı kullanıyor?","acceptedAnswer":"Classic Era Mage kaydında Mana yazıyor. Bu kaynaklardan Retail Mage'in kaynağı doğrulanamıyor." }
+      { "id":"held-12-alt","language":"en","question":"Can you compare the Mage resource in Retail with the one in Classic Era?","acceptedAnswer":"The Classic Era Mage record lists Mana. These records don't establish the Retail Mage resource." }
     ]
   }
 ]

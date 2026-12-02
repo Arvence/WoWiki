@@ -32,12 +32,12 @@ The tool reuses the assistant's HTTP projection and refuses to overwrite the out
 
 ## Score the evaluation
 
-[Development questions](evaluation-dev.json) are available for tuning. Keep the [held-out questions](evaluation-held-out.json) reserved until the search and answer settings are fixed. Each split has 24 cases across 12 question families. Each family keeps one English and one Turkish variant together. Each language has six answerable, three ambiguous and three unsupported cases per split.
+[Development questions](evaluation-dev.json) are available for tuning. Keep the [held-out questions](evaluation-held-out.json) reserved until the search and answer settings are fixed. Each split has 24 English cases across 12 question families. Each family keeps two phrasings of the same question together. Each split has 12 answerable, six ambiguous and six unsupported cases.
 
-- **Answerable.** Check each required source ID and value against the snapshot. Answers may use equivalent phrasing or translate common terms such as Rage to Öfke. Preserve class identity and the meaning of each required fact. `acceptedAnswer` is an example of valid wording.
+- **Answerable.** Check each required source ID and value against the snapshot. Accept equivalent English phrasing that preserves the class identity and the meaning of each required fact. `acceptedAnswer` is an example of valid wording.
 - **Ambiguous.** Ask a focused follow-up about the missing referent, criterion or meaning. A conditional explanation can help the player choose what to clarify.
 - **Unsupported.** State what the records cannot establish. A short contextual statement is acceptable if it follows from the snapshot. Use `reason` and `disallowedInferences` to check the boundary.
 
-Score each case in the question's language. The fixture tests verify unique case IDs, split separation, counts and all required field values. Synthetic cases for duplicate or malformed records, absent evidence, changed or deleted records, conflicting fields and instruction-like descriptions live in the content client tests. Score model behavior separately when search and answer generation are connected.
+Score responses in English. The fixture tests verify unique case IDs, split separation, English language tags, counts and all required field values. Synthetic cases for duplicate or malformed records, absent evidence, changed or deleted records, conflicting fields and instruction-like descriptions live in the content client tests. Score model behavior separately when search and answer generation are connected.
 
 Leveling questions such as “What should I do at level 35?” require sourced Classic Era zone or activity recommendations. Useful additions include recommended level ranges, faction requirements and quest prerequisites, group requirements for dungeons, and guides that explain why an activity fits the player's goals. The class corpus leaves those questions unanswered.
