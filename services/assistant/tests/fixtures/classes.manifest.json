@@ -1,0 +1,17 @@
+{
+  "snapshotVersion": 1,
+  "gameVersion": "Classic Era",
+  "file": "classes.json",
+  "source": {
+    "method": "GET",
+    "path": "/api/classes",
+    "seedPath": "backend/src/modules/game-data/classes/seeds/classes.seed.ts",
+    "seedCommit": "8df8d3ab6a6914084be643bc1eed8e087c3f46d3",
+    "selection": "All nine public first-run class records from a fresh NestJS SQLite database.",
+    "attribution": "World of Warcraft belongs to Blizzard Entertainment and its respective owners. See the repository NOTICE.md."
+  },
+  "recordCount": 9,
+  "fields": ["id", "name", "roles", "resource", "armor", "description"],
+  "sort": "Ordinal string ID",
+  "sha256": "f9010cb8a0db0f01f6aeb72da776288a480a1d70191b8cbd977343e0aee6dd5b"
+}
