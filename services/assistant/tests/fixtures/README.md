@@ -41,3 +41,25 @@ The tool reuses the assistant's HTTP projection and refuses to overwrite the out
 Score responses in English. The fixture tests verify unique case IDs, split separation, English language tags, counts and all required field values. Synthetic cases for duplicate or malformed records, absent evidence, changed or deleted records, conflicting fields and instruction-like descriptions live in the content client tests. Score model behavior separately when search and answer generation are connected.
 
 Leveling questions such as “What should I do at level 35?” require sourced Classic Era zone or activity recommendations. Useful additions include recommended level ranges, faction requirements and quest prerequisites, group requirements for dungeons, and guides that explain why an activity fits the player's goals. The class corpus leaves those questions unanswered.
+
+## Run the lexical baseline
+
+Restore the test project's dependencies once. Run the development evaluation from the repository root. It uses the frozen local snapshot and reads only the development questions.
+
+```powershell
+dotnet test services/assistant/tests/WoWiki.Assistant.Api.Tests --configuration Release --no-restore --filter 'FullyQualifiedName~RetrievalEvaluationTests' --logger 'console;verbosity=detailed'
+```
+
+The assistant ranker uses a common document shape with a source ID, a title and labeled fields. Class-specific mappings live in the class projection. The ranker normalizes case, punctuation and whitespace, then puts exact title matches first. It scores an exact title at 100, each exact structured term at 10, each remaining title keyword at four and each description keyword at one. Ties go to the ordinal source ID. It returns up to three records. The frontend search scans site-wide content and requires every query term to match, so its results serve a different purpose.
+
+| Measure | Development baseline |
+| --- | ---: |
+| Single-target questions with the correct first result | 6/6 |
+| Macro recall at three, averaged across answerable questions | 100% |
+| Answerable questions with every required source in the top three | 12/12 |
+| Comparison questions with every required source in the top three | 6/6 |
+| Local median warm ranking time across 24 cases | About 0.1 ms |
+
+The output includes each case ID, expected and retrieved source IDs, contributing matches and elapsed ranking time. Timing starts after loading and projecting the corpus and warming the ranker. The sample traces put Warrior first for its resource and include both Mage and Rogue for their armor comparison.
+
+All-required coverage has reached the ceiling of this development set. The separate diagnostic “Which class changes form?” returns zero hits. Druid's description uses “shapeshifter,” so the paraphrase shares no useful keywords with the record. Other queries can retrieve a relevant record whose fields cannot answer the question. For instance, Warrior's armor label provides no unlock level. These are retrieval measurements. The answer-generation evaluation will check how the assistant handles those cases.

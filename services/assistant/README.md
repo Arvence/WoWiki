@@ -10,7 +10,7 @@ WoWiki Assistant is a local AI project for players browsing the WoWiki game data
 
 The current implementation provides the local runtime, health checks and a client that reads the public Classic Era class records. The assistant API listens on `127.0.0.1:5300`, and YARP exposes its readiness endpoint through WoWiki at `http://localhost:8080`.
 
-The [class corpus and evaluation](tests/fixtures/README.md) explains how the public records were captured and how the English cases will be graded.
+The [class corpus and evaluation](tests/fixtures/README.md) explains how the public records were captured, how the English cases will be graded and how to run the offline keyword-search baseline.
 
 ## Start locally
 
