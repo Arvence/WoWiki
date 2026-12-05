@@ -1,7 +1,10 @@
 using Microsoft.Extensions.Options;
 using WoWiki.Assistant.Api;
+using WoWiki.Assistant.Api.Answers;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 builder.Services.AddOptions<AssistantOptions>()
     .BindConfiguration("Assistant")
@@ -13,18 +16,26 @@ builder.Services.AddOptions<AssistantOptions>()
 builder.Services.AddHttpClient(AssistantHttpClients.Content, (services, client) =>
 {
     client.BaseAddress = new Uri(services.GetRequiredService<IOptions<AssistantOptions>>().Value.ContentBaseUrl);
-    client.Timeout = TimeSpan.FromSeconds(5);
+    client.Timeout = TimeSpan.FromSeconds(3);
 })
     .ConfigurePrimaryHttpMessageHandler(CreateDownstreamHandler)
     .AddTypedClient<ClassContentClient>();
 builder.Services.AddHttpClient(AssistantHttpClients.Ollama, (services, client) =>
-    client.BaseAddress = new Uri(services.GetRequiredService<IOptions<AssistantOptions>>().Value.OllamaBaseUrl))
-    .ConfigurePrimaryHttpMessageHandler(CreateDownstreamHandler);
+{
+    client.BaseAddress = new Uri(services.GetRequiredService<IOptions<AssistantOptions>>().Value.OllamaBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(60);
+    client.MaxResponseContentBufferSize = 64 * 1024;
+})
+    .ConfigurePrimaryHttpMessageHandler(CreateDownstreamHandler)
+    .AddTypedClient<OllamaChatClient>();
 builder.Services.AddSingleton<AssistantReadiness>();
+builder.Services.AddSingleton(_ => new SemaphoreSlim(1, 1));
+builder.Services.AddScoped<GroundedAnswerService>();
 
 var app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+app.MapPost("/api/assistant/ask", AssistantAskEndpoint.HandleAsync);
 app.MapGet("/api/assistant/ready", async (AssistantReadiness readiness, CancellationToken cancellationToken) =>
 {
     var isReady = await readiness.CheckAsync(cancellationToken);

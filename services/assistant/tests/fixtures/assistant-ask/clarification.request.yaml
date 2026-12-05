@@ -1,0 +1,20 @@
+$kind: http-request
+name: Ask for a missing class reference
+method: POST
+url: '{{assistantOrigin}}/api/assistant/ask'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    { "question": "Which of those two wears heavier armor?" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      const body = pm.response.json();
+      pm.test("Clarification does not assume a class", () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.status).to.equal("needs_clarification");
+        pm.expect(body.sources).to.be.empty;
+      });

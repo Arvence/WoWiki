@@ -18,7 +18,7 @@ internal sealed class ClassContentClient(HttpClient httpClient)
         {
             records = await httpClient.GetFromJsonAsync<ClassRecord?[]>(ListPath, JsonOptions, cancellationToken);
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             throw new InvalidDataException("The class feed is malformed.", exception);
         }

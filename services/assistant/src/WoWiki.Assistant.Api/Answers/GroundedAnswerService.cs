@@ -1,0 +1,145 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using WoWiki.Assistant.Api.Retrieval;
+
+namespace WoWiki.Assistant.Api.Answers;
+
+internal sealed class GroundedAnswerService(ClassContentClient content, OllamaChatClient model, SemaphoreSlim requestGate, ILogger<GroundedAnswerService> logger)
+{
+    private const int MaximumFieldLength = 256;
+    private static readonly Regex SpecifiedByClue = new(@"\b(?:the|that)\s+class\s+(?:that|which|with)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal async Task<AssistantReply> AskAsync(string question, string correlationId, CancellationToken cancellationToken)
+    {
+        if (!requestGate.Wait(0, cancellationToken))
+        {
+            Log(correlationId, "busy", 0, 0, null, []);
+            return AssistantReply.Busy();
+        }
+
+        var contentTimer = Stopwatch.StartNew();
+        var modelTimer = new Stopwatch();
+        string[] selectedIds = [];
+        int? promptTokens = null;
+        var outcome = "cancelled";
+        try
+        {
+            var classes = await content.GetClassesAsync(cancellationToken);
+            contentTimer.Stop();
+            cancellationToken.ThrowIfCancellationRequested();
+            if (classes.Count == 0)
+            {
+                return Track(AssistantReply.InsufficientEvidence());
+            }
+
+            var ranked = LexicalRetriever.Rank(question, classes.Select(ClassSearchProjection.Create), LexicalRetriever.ResultLimit + 1);
+            if (ranked.Count > LexicalRetriever.ResultLimit && ranked[^1].HasExactTitle)
+            {
+                return Track(AssistantReply.InsufficientEvidence());
+            }
+
+            var hits = ranked.Take(LexicalRetriever.ResultLimit).ToArray();
+            if (hits.Any(hit => hit.Document.Title.Length > 80 || hit.Document.SourceId.Length > 64))
+            {
+                return Track(AssistantReply.InsufficientEvidence());
+            }
+
+            var records = hits.Select(hit => hit.Document with
+            {
+                Fields = hit.Document.Fields.Where(field => field.Text.Length <= MaximumFieldLength).ToArray(),
+            }).ToArray();
+            selectedIds = records.Select(record => record.SourceId).ToArray();
+
+            modelTimer.Start();
+            var result = await model.SelectClaimsAsync(question, records, cancellationToken);
+            modelTimer.Stop();
+            cancellationToken.ThrowIfCancellationRequested();
+            promptTokens = result?.PromptTokens;
+            return Track(result is null ? AssistantReply.InsufficientEvidence() : BuildReply(question, result.Selection, hits, records));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or JsonException or InvalidDataException or IOException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Track(contentTimer.IsRunning ? AssistantReply.ContentUnavailable() : AssistantReply.ModelUnavailable());
+        }
+        finally
+        {
+            requestGate.Release();
+            Log(correlationId, outcome, contentTimer.ElapsedMilliseconds, modelTimer.ElapsedMilliseconds, promptTokens, selectedIds);
+        }
+
+        AssistantReply Track(AssistantReply reply)
+        {
+            outcome = reply.Status;
+            return reply;
+        }
+    }
+
+    private static AssistantReply BuildReply(string question, ModelSelection selection, IReadOnlyList<SearchHit> hits, IReadOnlyList<SearchDocument> records)
+    {
+        if (selection.Status == "needs_clarification")
+        {
+            return AssistantReply.Clarify(selection.Clarification);
+        }
+
+        if (selection.Status == "insufficient_evidence")
+        {
+            return AssistantReply.InsufficientEvidence();
+        }
+
+        var claims = new List<(SearchDocument Source, SearchField Field)>();
+        foreach (var claim in selection.Claims.Distinct())
+        {
+            var source = records.FirstOrDefault(record => record.SourceId == claim?.SourceId);
+            var field = source?.Fields.FirstOrDefault(field => field.Name == claim?.Field);
+            if (source is null || field is null || field.Text != claim?.Value)
+            {
+                return AssistantReply.InsufficientEvidence();
+            }
+
+            claims.Add((source, field));
+        }
+
+        if (hits.Any(hit => hit.HasExactTitle && claims.All(claim => claim.Source.SourceId != hit.Document.SourceId)))
+        {
+            return AssistantReply.InsufficientEvidence();
+        }
+
+        if (HasAmbiguousClassClue(question, hits))
+        {
+            return AssistantReply.Clarify("class");
+        }
+
+        var answer = string.Join('\n', claims.Select(claim => FormatFact(claim.Source.Title, claim.Field)));
+        var sources = claims.GroupBy(claim => claim.Source).Select(group => new AssistantSource(group.Key.SourceId, group.Key.Title,
+            group.Select(claim => claim.Field.Name).ToArray(), $"/database/classes?record={group.Key.SourceId["classes:".Length..]}")).ToArray();
+        return new AssistantReply("answered", answer, sources);
+    }
+
+    private static bool HasAmbiguousClassClue(string question, IReadOnlyList<SearchHit> hits)
+    {
+        if (!SpecifiedByClue.IsMatch(question) || hits.Any(hit => hit.HasExactTitle))
+        {
+            return false;
+        }
+
+        var matches = hits.Select(hit => hit.Matches.Where(match => match.Field is "armor" or "resource" or "roles")
+            .SelectMany(match => match.Terms.Select(term => (match.Field, term))).ToArray()).ToArray();
+        var clueCount = matches.SelectMany(clues => clues).Distinct().Count();
+        return clueCount > 0 && matches.Count(clues => clues.Length == clueCount) > 1;
+    }
+
+    private static string FormatFact(string name, SearchField field) => field.Name switch
+    {
+        "description" => $"{name} — {field.Text}",
+        "roles" => $"{name} lists these roles: {field.Text}.",
+        _ => $"{name} lists {field.Text} as its {field.Name}.",
+    };
+
+    private void Log(string correlationId, string outcome, long contentMs, long modelMs, int? promptTokens, string[] selectedIds)
+    {
+        logger.LogInformation("Assistant request {CorrelationId} outcome={Outcome} contentMs={ContentMs} modelMs={ModelMs} promptTokens={PromptTokens} selectedIds={SelectedIds}",
+            correlationId, outcome, contentMs, modelMs, promptTokens, string.Join(',', selectedIds));
+    }
+}

@@ -19,7 +19,7 @@ internal static class LexicalRetriever
         "would", "you", "your",
     };
 
-    internal static IReadOnlyList<SearchHit> Rank(string question, IEnumerable<SearchDocument> documents)
+    internal static IReadOnlyList<SearchHit> Rank(string question, IEnumerable<SearchDocument> documents, int limit = ResultLimit)
     {
         var words = Tokenize(question);
         if (words.Length == 0)
@@ -34,7 +34,7 @@ internal static class LexicalRetriever
             .OrderByDescending(hit => hit.HasExactTitle)
             .ThenByDescending(hit => hit.Score)
             .ThenBy(hit => hit.Document.SourceId, StringComparer.Ordinal)
-            .Take(ResultLimit)
+            .Take(limit)
             .ToArray();
     }
 
