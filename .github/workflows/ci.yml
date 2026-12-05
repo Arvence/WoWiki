@@ -43,6 +43,14 @@ jobs:
           npx playwright install chromium
       - name: Run portfolio journeys
         run: npm run test:e2e
+      - name: Run assistant browser journeys
+        env:
+          WOWIKI_E2E_ASSISTANT: fixture
+        run: npm run test:e2e
+      - name: Verify browsing with the assistant offline
+        env:
+          WOWIKI_E2E_ASSISTANT: offline
+        run: npm run test:e2e
 
   frontend:
     name: Frontend
@@ -114,6 +122,8 @@ jobs:
             project: services/gateway/tests/WoWiki.Gateway.Tests/WoWiki.Gateway.Tests.csproj
           - name: PDF
             project: services/pdf/tests/WoWiki.Pdf.Api.Tests/WoWiki.Pdf.Api.Tests.csproj
+          - name: Assistant
+            project: services/assistant/tests/WoWiki.Assistant.Api.Tests/WoWiki.Assistant.Api.Tests.csproj
 
     steps:
       - name: Check out repository
