@@ -12,17 +12,22 @@ public sealed class OllamaRetrievalComparisonTests(ITestOutputHelper output)
     private const string ModelDigest = "1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef";
     private const string CorpusHash = "f9010cb8a0db0f01f6aeb72da776288a480a1d70191b8cbd977343e0aee6dd5b";
     private const string DevelopmentHash = "67b1fb49612dae1198b2e01afe0a299a3d5e72565fea24bc323955f1a29d3a31";
+    private const string HeldOutHash = "b6123190a52c471d7bb3776d95847e3468068bcf1b92e6585f4ca4e363d19646";
 
     [LiveOllamaFact]
-    public async Task ComparesLexicalDenseAndHybridOnDevelopmentCases()
+    public async Task ComparesLexicalDenseAndHybridOnTheSelectedSet()
     {
         var documents = RetrievalEvaluation.LoadDocuments();
-        var cases = RetrievalEvaluation.LoadDevelopmentCases();
+        var split = Environment.GetEnvironmentVariable("WOWIKI_ASSISTANT_EVAL_SPLIT") ?? "dev";
+        Assert.Contains(split, new[] { "dev", "held-out" });
+        var allCases = RetrievalEvaluation.LoadCases(split);
+        var cases = split == "dev" ? allCases : allCases.Where(item => item.Outcome == "answerable").ToArray();
         var fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
         Assert.Equal(CorpusHash, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(fixtures, "classes.json")))));
-        var developmentText = File.ReadAllText(Path.Combine(fixtures, "evaluation-dev.json")).ReplaceLineEndings("\n");
-        Assert.Equal(DevelopmentHash, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(developmentText))));
-        Assert.Equal(24, cases.Length);
+        var caseSetText = File.ReadAllText(Path.Combine(fixtures, $"evaluation-{split}.json")).ReplaceLineEndings("\n");
+        var caseSetHash = split == "dev" ? DevelopmentHash : HeldOutHash;
+        Assert.Equal(caseSetHash, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(caseSetText))));
+        Assert.Equal(24, allCases.Length);
 
         using var httpClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
         {
@@ -68,21 +73,21 @@ public sealed class OllamaRetrievalComparisonTests(ITestOutputHelper output)
         }
 
         output.WriteLine($"Model: {Model} ({ModelDigest}) | Corpus: {CorpusHash} | Dimensions: {vectors[0].Dimensions} | Cutoff: {LexicalRetriever.ResultLimit}");
-        output.WriteLine($"Development questions: {DevelopmentHash}");
+        output.WriteLine($"Question set: {split} ({caseSetHash})");
         output.WriteLine($"Corpus embedding and preparation: {preparation.TotalMilliseconds:F3} ms");
         foreach (var result in results)
         {
             WriteCase(result);
         }
 
-        var development = results.Take(cases.Length).ToArray();
-        var lexicalRuns = development.Select(result => result.Lexical).ToArray();
-        var denseRuns = development.Select(result => result.Dense).ToArray();
-        var hybridRuns = development.Select(result => result.Hybrid).ToArray();
+        var measured = results.Take(cases.Length).ToArray();
+        var lexicalRuns = measured.Select(result => result.Lexical).ToArray();
+        var denseRuns = measured.Select(result => result.Dense).ToArray();
+        var hybridRuns = measured.Select(result => result.Hybrid).ToArray();
         WriteSummary("Lexical", lexicalRuns);
         WriteSummary("Dense", denseRuns);
         WriteSummary("Hybrid", hybridRuns);
-        output.WriteLine($"Warm component medians | query embedding {RetrievalEvaluation.MedianMilliseconds(development.Select(result => result.Embedding)):F3} ms | cosine ranking {RetrievalEvaluation.MedianMilliseconds(development.Select(result => result.DenseRank)):F3} ms | rank fusion {RetrievalEvaluation.MedianMilliseconds(development.Select(result => result.Fusion)):F3} ms");
+        output.WriteLine($"Warm component medians | query embedding {RetrievalEvaluation.MedianMilliseconds(measured.Select(result => result.Embedding)):F3} ms | cosine ranking {RetrievalEvaluation.MedianMilliseconds(measured.Select(result => result.DenseRank)):F3} ms | rank fusion {RetrievalEvaluation.MedianMilliseconds(measured.Select(result => result.Fusion)):F3} ms");
         WriteChanges("Dense", lexicalRuns, denseRuns);
         WriteChanges("Hybrid", lexicalRuns, hybridRuns);
     }

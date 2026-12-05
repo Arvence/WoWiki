@@ -14,9 +14,11 @@ internal static class RetrievalEvaluation
         return records.Select(ClassSearchProjection.Create).ToArray();
     }
 
-    internal static RetrievalCase[] LoadDevelopmentCases()
+    internal static RetrievalCase[] LoadDevelopmentCases() => LoadCases("dev");
+
+    internal static RetrievalCase[] LoadCases(string split)
     {
-        using var json = JsonDocument.Parse(File.ReadAllBytes(FixturePath("evaluation-dev.json")));
+        using var json = JsonDocument.Parse(File.ReadAllBytes(FixturePath($"evaluation-{split}.json")));
         return json.RootElement.EnumerateArray().SelectMany(family =>
         {
             var requiredIds = family.GetProperty("requiredSourceIds").EnumerateArray().Select(value => value.GetString()!).ToArray();
