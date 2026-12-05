@@ -15,14 +15,15 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
     {
         if (!requestGate.Wait(0, cancellationToken))
         {
-            Log(correlationId, "busy", 0, 0, null, []);
+            Log(correlationId, "busy", 0, 0, 0, null, []);
             return AssistantReply.Busy();
         }
 
         var contentTimer = Stopwatch.StartNew();
+        var retrievalTimer = new Stopwatch();
         var modelTimer = new Stopwatch();
         string[] selectedIds = [];
-        int? promptTokens = null;
+        ModelOutput? result = null;
         var outcome = "cancelled";
         try
         {
@@ -34,6 +35,7 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
                 return Track(AssistantReply.InsufficientEvidence());
             }
 
+            retrievalTimer.Start();
             var ranked = LexicalRetriever.Rank(question, classes.Select(ClassSearchProjection.Create), LexicalRetriever.ResultLimit + 1);
             if (ranked.Count > LexicalRetriever.ResultLimit && ranked[^1].HasExactTitle)
             {
@@ -51,12 +53,12 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
                 Fields = hit.Document.Fields.Where(field => field.Text.Length <= MaximumFieldLength).ToArray(),
             }).ToArray();
             selectedIds = records.Select(record => record.SourceId).ToArray();
+            retrievalTimer.Stop();
 
             modelTimer.Start();
-            var result = await model.SelectClaimsAsync(question, records, cancellationToken);
+            result = await model.SelectClaimsAsync(question, records, cancellationToken);
             modelTimer.Stop();
             cancellationToken.ThrowIfCancellationRequested();
-            promptTokens = result?.PromptTokens;
             return Track(result is null ? AssistantReply.InsufficientEvidence() : BuildReply(question, result.Selection, hits, records));
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or JsonException or InvalidDataException or IOException)
@@ -67,7 +69,7 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
         finally
         {
             requestGate.Release();
-            Log(correlationId, outcome, contentTimer.ElapsedMilliseconds, modelTimer.ElapsedMilliseconds, promptTokens, selectedIds);
+            Log(correlationId, outcome, contentTimer.Elapsed.TotalMilliseconds, retrievalTimer.Elapsed.TotalMilliseconds, modelTimer.Elapsed.TotalMilliseconds, result, selectedIds);
         }
 
         AssistantReply Track(AssistantReply reply)
@@ -138,9 +140,9 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
         _ => $"{name} lists {field.Text} as its {field.Name}.",
     };
 
-    private void Log(string correlationId, string outcome, long contentMs, long modelMs, int? promptTokens, string[] selectedIds)
+    private void Log(string correlationId, string outcome, double contentMs, double retrievalMs, double modelMs, ModelOutput? result, string[] selectedIds)
     {
-        logger.LogInformation("Assistant request {CorrelationId} outcome={Outcome} contentMs={ContentMs} modelMs={ModelMs} promptTokens={PromptTokens} selectedIds={SelectedIds}",
-            correlationId, outcome, contentMs, modelMs, promptTokens, string.Join(',', selectedIds));
+        logger.LogInformation("Assistant request {CorrelationId} outcome={Outcome} contentMs={ContentMs:F3} retrievalMs={RetrievalMs:F3} modelMs={ModelMs:F3} loadMs={LoadMs:F3} promptMs={PromptMs:F3} outputMs={OutputMs:F3} promptTokens={PromptTokens} selectedIds={SelectedIds}",
+            correlationId, outcome, contentMs, retrievalMs, modelMs, result?.LoadMs, result?.PromptMs, result?.OutputMs, result?.PromptTokens, string.Join(',', selectedIds));
     }
 }

@@ -99,15 +99,18 @@ internal sealed class OllamaChatClient(HttpClient httpClient, IOptions<Assistant
             throw new InvalidDataException("Ollama returned an invalid evidence selection.");
         }
 
-        return new ModelOutput(selection, chat.PromptEvalCount);
+        return new ModelOutput(selection, chat.PromptEvalCount, chat.LoadDuration / 1_000_000d, chat.PromptEvalDuration / 1_000_000d, chat.EvalDuration / 1_000_000d);
     }
 
     private sealed record ChatResponse(bool Done, ChatMessage? Message,
         [property: JsonPropertyName("done_reason")] string? DoneReason,
-        [property: JsonPropertyName("prompt_eval_count")] int? PromptEvalCount);
+        [property: JsonPropertyName("prompt_eval_count")] int? PromptEvalCount,
+        [property: JsonPropertyName("load_duration")] long? LoadDuration,
+        [property: JsonPropertyName("prompt_eval_duration")] long? PromptEvalDuration,
+        [property: JsonPropertyName("eval_duration")] long? EvalDuration);
     private sealed record ChatMessage(string? Content);
 }
 
-internal sealed record ModelOutput(ModelSelection Selection, int? PromptTokens);
+internal sealed record ModelOutput(ModelSelection Selection, int? PromptTokens, double? LoadMs, double? PromptMs, double? OutputMs);
 internal sealed record ModelSelection(string Status, string Clarification, IReadOnlyList<ModelClaim?> Claims);
 internal sealed record ModelClaim(string SourceId, string Field, string Value);
