@@ -210,6 +210,22 @@ public sealed class GroundedAnswerTests
         Assert.Empty(body.Sources);
     }
 
+    [Theory]
+    [InlineData("What level unlocks plate armor for Warrior?")]
+    [InlineData("When can a Warrior start wearing Plate?")]
+    public async Task AbstainsOnProgressionWithoutAskingTheModelToInferItFromArmor(string question)
+    {
+        using var factory = CreateFactory(content: (_, _) => Task.FromResult(Json("""[{"id":"1","name":"Warrior","armor":"Plate"}]""")), model: Unexpected);
+        using var client = factory.CreateClient();
+
+        using var response = await AskAsync(client, question);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("insufficient_evidence", reply.Status);
+        Assert.Empty(reply.Sources);
+    }
+
     [Fact]
     public async Task ReturnsInsufficientEvidenceForAnEmptyCorpusWithoutCallingTheModel()
     {

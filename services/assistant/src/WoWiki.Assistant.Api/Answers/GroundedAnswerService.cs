@@ -9,6 +9,7 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
 {
     private const int MaximumFieldLength = 256;
     private static readonly Regex SpecifiedByClue = new(@"\b(?:the|that)\s+class\s+(?:that|which|with)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ProgressionQuestion = new(@"\b(?:levels?|level(?:l)?ing|unlock(?:s|ed|ing)?)\b|\bwhen\b.*\b(?:wear\w*|equip\w*|learn\w*)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
     internal async Task<AssistantReply> AskAsync(string question, string correlationId, CancellationToken cancellationToken)
     {
@@ -28,7 +29,7 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
             var classes = await content.GetClassesAsync(cancellationToken);
             contentTimer.Stop();
             cancellationToken.ThrowIfCancellationRequested();
-            if (classes.Count == 0)
+            if (classes.Count == 0 || ProgressionQuestion.IsMatch(question))
             {
                 return Track(AssistantReply.InsufficientEvidence());
             }
