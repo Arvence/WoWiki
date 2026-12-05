@@ -43,9 +43,12 @@ internal static class RetrievalEvaluation
         }).ToArray();
     }
 
-    internal static double MedianMilliseconds<THit>(IEnumerable<RetrievalRun<THit>> runs)
+    internal static double MedianMilliseconds<THit>(IEnumerable<RetrievalRun<THit>> runs) =>
+        MedianMilliseconds(runs.Select(run => run.Elapsed));
+
+    internal static double MedianMilliseconds(IEnumerable<TimeSpan> times)
     {
-        var samples = runs.Select(run => run.Elapsed.TotalMilliseconds).Order().ToArray();
+        var samples = times.Select(time => time.TotalMilliseconds).Order().ToArray();
         return (samples[(samples.Length - 1) / 2] + samples[samples.Length / 2]) / 2;
     }
 

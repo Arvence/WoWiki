@@ -7,7 +7,7 @@ builder.Services.AddOptions<AssistantOptions>()
     .BindConfiguration("Assistant")
     .Validate(options => AssistantOptions.IsBaseAddress(options.ContentBaseUrl), "Assistant:ContentBaseUrl must be an HTTP(S) origin.")
     .Validate(options => AssistantOptions.IsBaseAddress(options.OllamaBaseUrl), "Assistant:OllamaBaseUrl must be an HTTP(S) origin.")
-    .Validate(options => !string.IsNullOrWhiteSpace(options.GenerationModel) && !string.IsNullOrWhiteSpace(options.EmbeddingModel), "Assistant model tags are required.")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.GenerationModel), "Assistant:GenerationModel is required.")
     .ValidateOnStart();
 
 builder.Services.AddHttpClient(AssistantHttpClients.Content, (services, client) =>

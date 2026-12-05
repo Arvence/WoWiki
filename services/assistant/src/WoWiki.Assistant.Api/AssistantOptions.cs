@@ -5,7 +5,6 @@ internal sealed class AssistantOptions
     public string ContentBaseUrl { get; set; } = string.Empty;
     public string OllamaBaseUrl { get; set; } = string.Empty;
     public string GenerationModel { get; set; } = string.Empty;
-    public string EmbeddingModel { get; set; } = string.Empty;
 
     internal static bool IsBaseAddress(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri)

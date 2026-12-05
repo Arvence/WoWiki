@@ -63,3 +63,44 @@ The assistant ranker uses a common document shape with a source ID, a title and 
 The output includes each case ID, expected and retrieved source IDs, contributing matches and elapsed ranking time. Timing starts after loading and projecting the corpus and warming the ranker. The sample traces put Warrior first for its resource and include both Mage and Rogue for their armor comparison.
 
 All-required coverage has reached the ceiling of this development set. The separate diagnostic “Which class changes form?” returns zero hits. Druid's description uses “shapeshifter,” so the paraphrase shares no useful keywords with the record. Other queries can retrieve a relevant record whose fields cannot answer the question. For instance, Warrior's armor label provides no unlock level. These are retrieval measurements. The answer-generation evaluation will check how the assistant handles those cases.
+
+## Compare embedding and hybrid retrieval
+
+The experiment uses the same nine labeled class documents and 24 English development cases as the lexical baseline. It checks the corpus and question hashes before ranking. Ollama `0.40.14` ran `all-minilm:22m` on CPU in both passes. The installed model digest was `1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef`. [Ollama embedding API](https://docs.ollama.com/api/embed) · [Model tag](https://ollama.com/library/all-minilm:22m)
+
+Dense search sends all nine labeled records in one batch with truncation disabled. It validates the vectors and ranks them by cosine similarity. Hybrid search combines each method's top three with reciprocal rank fusion. A one-based rank contributes `1 / (60 + rank)`, and ties use source ID order. Unloading the model before each pass measures cold preparation separately. The warm medians measure one question at a time, and the output breaks out query embedding, cosine ranking and fusion.
+
+| Measure | Lexical | Dense | Hybrid |
+| --- | ---: | ---: | ---: |
+| Correct first result for single-target questions | 6/6 | 5/6 | 6/6 |
+| Macro recall at three across answerable questions | 100% | 95.8% | 100% |
+| Answerable questions with every required source in the top three | 12/12 | 11/12 | 12/12 |
+| Comparison questions with every required source in the top three | 6/6 | 5/6 | 6/6 |
+| Ambiguous cases with at least one candidate | 4/6 | 6/6 | 6/6 |
+| Unsupported cases with at least one candidate | 2/6 | 6/6 | 6/6 |
+| Warm median across the two runs | 0.115–0.139 ms | 8.296–9.797 ms | 8.427–9.952 ms |
+| Cold document embedding and preparation across the two runs | None | 361.685–385.412 ms | 361.685–385.412 ms |
+
+Both runs returned the same ranked source IDs for all 72 development rankings and the three diagnostic rankings. Loading and projecting the shared corpus is outside the timing. Hybrid uses the same precomputed document vectors as dense search and adds the measured lexical and fusion time per question.
+
+- **Plate armor, `dev-03-en`.** Dense ranked `classes:1`, `classes:8` and `classes:2`, missing Paladin (`classes:4`). Hybrid recovered Paladin through the exact armor match. Dense also ranked Warrior above the required Hunter on `dev-04-en`. Both semantic methods kept every required record explicitly named in the answerable questions.
+- **Shapeshifter diagnostic.** “Which class changes form?” returned no lexical result. Dense and hybrid both retrieved Druid (`classes:7`) in third place behind Mage and Rogue. In the second pass the query embedding took 9.931 ms, cosine ranking took 0.044 ms and fusion took 0.015 ms.
+- **Level 35, `dev-12-en`.** Keyword search returned no candidates. Dense and hybrid returned three class records each. The corpus contains no leveling activities for those records to support.
+
+**Decision.** Use lexical retrieval. The adoption rule required two additional fully covered development cases, retention of named records and at most one second of added warm latency. Both candidates fit the latency limit and retained named records, but neither improved development coverage and dense lost one case. The diagnostic exposes a real paraphrase miss, while the development set has already reached full coverage. Keep embeddings in this opt-in experiment.
+
+Run the experiment from the repository root after restoring the test project. Repeat the last two commands for another cold pass. The default assistant test suite skips the live comparison until the environment variable is set.
+
+```powershell
+docker compose -f services/assistant/compose.yaml up -d
+docker compose -f services/assistant/compose.yaml exec -T ollama ollama pull all-minilm:22m
+$env:WOWIKI_RUN_OLLAMA_EXPERIMENT = '1'
+docker compose -f services/assistant/compose.yaml exec -T ollama ollama stop all-minilm:22m
+dotnet test services/assistant/tests/WoWiki.Assistant.Api.Tests --configuration Release --no-restore --filter 'FullyQualifiedName~OllamaRetrievalComparisonTests' --logger 'console;verbosity=detailed'
+```
+
+The optional [Postman request](ollama-embedding/embed.request.yaml) checks status, batch count and the shape of both 384-coordinate vectors against the live localhost runtime. All three assertions passed.
+
+```powershell
+postman collection run services/assistant/tests/fixtures/ollama-embedding --no-report-events
+```
