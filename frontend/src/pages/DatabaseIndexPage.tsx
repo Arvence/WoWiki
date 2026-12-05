@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import databaseBackground from '../assets/images/database-gnome-archive-background.png'
 import AppFooter from '../components/layout/AppFooter'
 import AppHeader from '../components/layout/AppHeader'
+import ClassAssistant from '../features/assistant/ClassAssistant'
 import { databaseCollections as collections } from '../features/database/database.config'
 
 export default function DatabaseIndexPage(): JSX.Element {
@@ -30,8 +31,8 @@ export default function DatabaseIndexPage(): JSX.Element {
           </div>
         </section>
 
-        <section className="pt-6">
-          <nav className="grid gap-x-12 gap-y-8 md:grid-cols-2 xl:grid-cols-3" aria-label="Game database collections">
+        <section className="grid gap-x-12 gap-y-8 pt-6 xl:grid-cols-3">
+          <nav className="grid min-w-0 gap-x-12 gap-y-8 md:grid-cols-2 xl:col-span-2" aria-label="Game database collections">
             {collections.map((collection) => (
               <section key={collection.href} className="self-start border-l border-primary/35 pl-4 sm:pl-5" aria-labelledby={`collection-${collection.id}`}>
                 <Link to={collection.href} className="group block border-b border-border/70 pb-3 focus:outline-none focus-visible:border-primary">
@@ -54,6 +55,7 @@ export default function DatabaseIndexPage(): JSX.Element {
               </section>
             ))}
           </nav>
+          <ClassAssistant />
         </section>
       </main>
       <AppFooter />
