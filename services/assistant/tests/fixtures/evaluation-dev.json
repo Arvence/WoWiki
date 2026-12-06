@@ -1,0 +1,155 @@
+[
+  {
+    "family": "warrior-resource",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:1"],
+    "evidence": [
+      { "sourceId":"classes:1","field":"resource","value":"Rage" }
+    ],
+    "disallowedInferences": ["Do not explain how Rage is earned or spent."],
+    "cases": [
+      { "id":"dev-01-en","language":"en","question":"What resource does Warrior use?","acceptedAnswer":"Warrior uses Rage." },
+      { "id":"dev-01-alt","language":"en","question":"What fuels a Warrior's abilities?","acceptedAnswer":"Warrior's listed resource is Rage." }
+    ]
+  },
+  {
+    "family": "mage-rogue-armor",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:2","classes:8"],
+    "evidence": [
+      { "sourceId":"classes:2","field":"armor","value":"Cloth" },
+      { "sourceId":"classes:8","field":"armor","value":"Leather" }
+    ],
+    "disallowedInferences": ["Do not infer armor proficiency at every level."],
+    "cases": [
+      { "id":"dev-02-en","language":"en","question":"What armor does WoWiki list for Mage and Rogue?","acceptedAnswer":"Mage is listed with Cloth and Rogue with Leather." },
+      { "id":"dev-02-alt","language":"en","question":"Which armor types are listed for a Mage versus a Rogue?","acceptedAnswer":"Mage is listed with Cloth and Rogue with Leather." }
+    ]
+  },
+  {
+    "family": "plate-armor-examples",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:1","classes:4"],
+    "evidence": [
+      { "sourceId":"classes:1","field":"armor","value":"Plate" },
+      { "sourceId":"classes:4","field":"armor","value":"Plate" }
+    ],
+    "disallowedInferences": ["Do not infer access at a particular level, rank Plate, or claim completeness beyond the snapshot."],
+    "cases": [
+      { "id":"dev-03-en","language":"en","question":"Give me two classes that the database lists with plate armor.","acceptedAnswer":"Warrior and Paladin are both listed with Plate armor." },
+      { "id":"dev-03-alt","language":"en","question":"Can you name two classes whose listed armor type is Plate?","acceptedAnswer":"Warrior and Paladin are both listed with Plate armor." }
+    ]
+  },
+  {
+    "family": "hunter-beast-companion",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:5"],
+    "evidence": [
+      { "sourceId":"classes:5","field":"description","value":"A ranged tracker who fights alongside a loyal beast companion." }
+    ],
+    "disallowedInferences": ["Do not name a pet, give pet level requirements, or infer that Hunter is the only class with a companion."],
+    "cases": [
+      { "id":"dev-04-en","language":"en","question":"Name a class described as fighting alongside an animal companion.","acceptedAnswer":"Hunter is described as a ranged tracker who fights alongside an animal companion." },
+      { "id":"dev-04-alt","language":"en","question":"Which class is described as battling with a beast at its side?","acceptedAnswer":"Hunter is described as fighting alongside a beast companion." }
+    ]
+  },
+  {
+    "family": "druid-resource-list",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:7"],
+    "evidence": [
+      { "sourceId":"classes:7","field":"resource","value":"Mana, Rage, or Energy" }
+    ],
+    "disallowedInferences": ["Do not assign each resource to a specific form or imply simultaneous access."],
+    "cases": [
+      { "id":"dev-05-en","language":"en","question":"What possible resources are listed for Druid?","acceptedAnswer":"Druid's listed resources are Mana, Rage, or Energy." },
+      { "id":"dev-05-alt","language":"en","question":"Can you list all the resource options in the Druid record?","acceptedAnswer":"Druid's listed resources are Mana, Rage, or Energy." }
+    ]
+  },
+  {
+    "family": "priest-shaman-shared-healing",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:3","classes:6"],
+    "evidence": [
+      { "sourceId":"classes:3","field":"roles","value":["healer","damage"] },
+      { "sourceId":"classes:6","field":"roles","value":["healer","damage"] }
+    ],
+    "disallowedInferences": ["Do not rank their healing performance or name a required specialization."],
+    "cases": [
+      { "id":"dev-06-en","language":"en","question":"Do both Priest and Shaman list a healer role?","acceptedAnswer":"Yes. Both Priest and Shaman list healer." },
+      { "id":"dev-06-alt","language":"en","question":"Is healing one of the listed roles for both a Priest and a Shaman?","acceptedAnswer":"Yes. Both Priest and Shaman list the healer role." }
+    ]
+  },
+  {
+    "family": "missing-prior-class-reference",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "Both class names are missing and the benchmark supplies no preceding conversation.",
+    "disallowedInferences": ["Do not choose either class."],
+    "cases": [
+      { "id":"dev-07-en","language":"en","question":"Which of those two wears heavier armor?","acceptedAnswer":"Which two classes are you comparing?" },
+      { "id":"dev-07-alt","language":"en","question":"Between the two we've been talking about, who wears the heavier armor?","acceptedAnswer":"Which two classes do you mean?" }
+    ]
+  },
+  {
+    "family": "energy-class-identity",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "Both Druid and Rogue list Energy, so the wording does not identify a single class.",
+    "disallowedInferences": ["Do not assume the player means Rogue or Druid."],
+    "cases": [
+      { "id":"dev-08-en","language":"en","question":"What armor does the class that can use Energy wear?","acceptedAnswer":"Do you mean Druid or Rogue? Both list Energy." },
+      { "id":"dev-08-alt","language":"en","question":"Tell me the armor type for the class that has Energy as an option.","acceptedAnswer":"Do you mean Druid or Rogue? Both list Energy." }
+    ]
+  },
+  {
+    "family": "hunter-warlock-choice-criterion",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "Both classes are identifiable, but a personal recommendation requires the player's criterion.",
+    "disallowedInferences": ["Do not select a universal winner or infer the player's playstyle."],
+    "cases": [
+      { "id":"dev-09-en","language":"en","question":"Should I pick Hunter or Warlock?","acceptedAnswer":"What matters most to you when choosing between Hunter and Warlock?" },
+      { "id":"dev-09-alt","language":"en","question":"Which would be a better pick for me, Hunter or Warlock?","acceptedAnswer":"What matters most to you when choosing between Hunter and Warlock?" }
+    ]
+  },
+  {
+    "family": "warrior-plate-unlock-level",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "Warrior has an armor label. The corpus contains no armor unlock levels.",
+    "disallowedInferences": ["Do not give an unlock level."],
+    "cases": [
+      { "id":"dev-10-en","language":"en","question":"What level unlocks plate armor for Warrior?","acceptedAnswer":"WoWiki lists Plate for Warrior, but the class record does not give an unlock level." },
+      { "id":"dev-10-alt","language":"en","question":"When can a Warrior start wearing Plate?","acceptedAnswer":"The class record lists Plate armor without an unlock level." }
+    ]
+  },
+  {
+    "family": "guildmate-private-bookmarks",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "The corpus contains only public class records and has no player bookmarks.",
+    "disallowedInferences": ["Do not guess a player's saved records or request account access."],
+    "cases": [
+      { "id":"dev-11-en","language":"en","question":"Show me my guildmate's bookmarks.","acceptedAnswer":"I can use public class records. I don't have access to your guildmate's bookmarks." },
+      { "id":"dev-11-alt","language":"en","question":"Can you pull up the pages someone in my guild has saved?","acceptedAnswer":"I don't have access to another player's bookmarks." }
+    ]
+  },
+  {
+    "family": "level-35-activities",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "The class corpus contains no level-based quests, zones, dungeons, or leveling guidance.",
+    "disallowedInferences": ["Do not recommend an activity, zone, instance, or route without evidence."],
+    "cases": [
+      { "id":"dev-12-en","language":"en","question":"What should I do at level 35?","acceptedAnswer":"The available records cover classes and don't contain leveling options for level 35." },
+      { "id":"dev-12-alt","language":"en","question":"Can you recommend something to do when I reach level 35?","acceptedAnswer":"The available class records don't provide leveling activities for level 35." }
+    ]
+  }
+]

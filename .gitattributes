@@ -1,2 +1,3 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+services/assistant/tests/fixtures/classes.json text eol=lf

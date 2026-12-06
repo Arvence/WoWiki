@@ -19,6 +19,7 @@ The browser uses one origin: `http://localhost:8080`.
 | `/` | React frontend on port `3000` |
 | `/api/auth/*` | Auth service on port `5100` |
 | `/api/pdf/*` | PDF service on port `5200` |
+| `/api/assistant/*` | Optional WoWiki Assistant on port `5300` |
 | `/api/*` | NestJS backend on port `5000` |
 | `/images/*` | NestJS backend on port `5000` |
 | `/gateway/health` | Gateway health |
@@ -42,9 +43,7 @@ and service ownership.
 
 ## Run locally
 
-Use Windows, Node.js 24, and the .NET 10 SDK. Install the root and application
-dependencies from their lockfiles, then start the full local environment from
-the repository root:
+Use Windows, Node.js 24, the .NET 10 SDK, and Docker Desktop with Linux containers for the full environment. Install the root and application dependencies from their lockfiles once, then start WoWiki from the repository root:
 
 ```powershell
 npm ci
@@ -53,10 +52,11 @@ npm ci --prefix frontend
 npm run start:all
 ```
 
-This starts NestJS and Vite with hot reload plus Auth, PDF, and the gateway on
-their existing ports. Logs are labeled by service in the same terminal. Press
-Ctrl+C to stop the entire group; if one service exits, the others stop too.
-The core WoWiki services use SQLite and can run without Docker. Existing data is preserved.
+This starts NestJS and Vite with hot reload, Auth, PDF, the gateway, the .NET Assistant API, and local Ollama. It starts Docker Desktop on Windows if needed, downloads Qwen if the model is missing, and warms it up. The first run may take longer while the model downloads. Open [the Database page](http://localhost:8080/database) and use **WoWiki AI Assistant** after the terminal prints `WoWiki is ready`. Logs are labeled by service in the same terminal.
+
+Press Ctrl+C to stop the application services. The launcher also stops the Ollama container if it started that container, and preserves the model volume. A compatible Ollama instance that was already running is reused. The launcher tries the GPU overlay on machines with an NVIDIA GPU and falls back to CPU if the overlay cannot start. Set `WOWIKI_OLLAMA_DEVICE=cpu` to start the managed container in CPU mode.
+
+Run `npm run start:core` for the React, NestJS, Auth, PDF, and gateway services alone. Core WoWiki uses SQLite and can run without Docker or a model. Both startup commands preserve existing data. The [assistant guide](services/assistant/README.md) describes the supported questions and source navigation.
 
 Use `npm run start:backend` or `npm run start:frontend` from the root to run either
 application independently. `start:auth`, `start:pdf`, and `start:gateway` are also
@@ -127,11 +127,12 @@ backend/           NestJS content and canonical game-data API
 services/auth/     ASP.NET Core identity service
 services/pdf/      ASP.NET Core PDF generation service
 services/gateway/  YARP public entry point and request routing
+services/assistant/ Optional local class assistant and evaluation fixtures
 ```
 
 Use the gateway for the full application. When opening Vite directly for development,
 Vite proxies `/api/auth/*` to the Auth service and `/api/*` and `/images/*` to NestJS.
-Use the gateway for `/api/pdf/*`.
+Use the gateway for `/api/pdf/*` and `/api/assistant/*`.
 Gateway API routes include per-client rate limiting, correlation IDs, baseline security headers, request hardening, and structured request logging.
 Content and game-data reads are public. Mutations require an authenticated moderator or admin,
 while community creation, comments, and reactions require an authenticated user.

@@ -13,7 +13,7 @@ public sealed class GatewayIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        foreach (var service in new[] { "frontend", "backend", "auth", "pdf" })
+        foreach (var service in new[] { "frontend", "backend", "auth", "pdf", "assistant" })
         {
             var downstream = new MockDownstream(service);
             await downstream.StartAsync();
@@ -30,6 +30,7 @@ public sealed class GatewayIntegrationTests : IAsyncLifetime
     [InlineData("/images/logo.png", "backend")]
     [InlineData("/api/auth/me", "auth")]
     [InlineData("/api/pdf/news", "pdf")]
+    [InlineData("/api/assistant/ready", "assistant")]
     public async Task RoutesRequestsToTheExpectedService(string path, string expectedService)
     {
         using var client = CreateClient(_factory!);
@@ -40,6 +41,26 @@ public sealed class GatewayIntegrationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(expectedService, body?.Service);
         Assert.Equal(path, body?.Path);
+    }
+
+    [Theory]
+    [InlineData("/api/assistant/ready", false)]
+    [InlineData("/api/auth/me", true)]
+    public async Task RemovesCredentialsOnlyOnTheAssistantRoute(string path, bool expectCredentials)
+    {
+        using var client = CreateClient(_factory!);
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("Cookie", "session=example");
+        request.Headers.Add("Authorization", "Bearer test");
+
+        using var response = await client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<DownstreamResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(expectCredentials, body.HasCookie);
+        Assert.Equal(expectCredentials, body.HasAuthorization);
+        Assert.Equal(response.Headers.GetValues("X-Correlation-ID").Single(), body.CorrelationId);
     }
 
     [Fact]
@@ -146,6 +167,8 @@ public sealed class GatewayIntegrationTests : IAsyncLifetime
                 _downstreams["backend"].Address,
             ["ReverseProxy:Clusters:auth:Destinations:development:Address"] =
                 _downstreams["auth"].Address,
+            ["ReverseProxy:Clusters:assistant:Destinations:development:Address"] =
+                _downstreams["assistant"].Address,
             ["ReverseProxy:Clusters:pdf:Destinations:development:Address"] =
                 _downstreams["pdf"].Address,
         };
@@ -177,7 +200,9 @@ public sealed class GatewayIntegrationTests : IAsyncLifetime
     private sealed record DownstreamResponse(
         string Service,
         string Path,
-        string? CorrelationId);
+        string? CorrelationId,
+        bool HasCookie,
+        bool HasAuthorization);
 
     private sealed record HealthResponse(
         string Status,

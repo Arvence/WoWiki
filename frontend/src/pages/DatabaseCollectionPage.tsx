@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import AppFooter from '../components/layout/AppFooter'
 import AppHeader from '../components/layout/AppHeader'
 import { fetchDatabaseCollection } from '../features/database/api/databaseService'
@@ -8,30 +8,44 @@ import type { DatabaseCategory as Category, DatabaseRecord, Dungeon, GameClass, 
 import type { Character } from '../features/characters/types/character'
 const qualityColor: Record<Item['quality'], string> = { poor: 'text-muted', common: 'text-text', uncommon: 'text-success', rare: 'text-info', epic: 'text-purple-400', legendary: 'text-orange-400' }
 
+const noRecords: DatabaseRecord[] = []
+
 export default function DatabaseCollectionPage(): JSX.Element {
   const { collection } = useParams<{ collection: string }>()
+  const { key: locationKey } = useLocation()
   const [searchParams] = useSearchParams()
   const active = isDatabaseCategory(collection) ? collection : null
   const [query, setQuery] = useState('')
-  const [records, setRecords] = useState<DatabaseRecord[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [collectionData, setCollectionData] = useState<{ category: Category; records: DatabaseRecord[]; error?: string }>()
+  const currentData = collectionData?.category === active ? collectionData : undefined
+  const records = currentData?.records ?? noRecords
+  const loading = !currentData
+  const error = currentData?.error
+  const selectedHeading = useRef<HTMLHeadingElement>(null)
+  const selection = active === 'classes' ? searchParams.get('record') : null
+  const selectedRecord = selection === null ? undefined : (records.find((record) => record.id === selection) as GameClass | undefined)
 
   useEffect(() => {
     if (!active) return
     const controller = new AbortController()
-    setLoading(true)
-    setError('')
+    setCollectionData(undefined)
     fetchDatabaseCollection(active, controller.signal)
-      .then((entries) => setRecords(entries as DatabaseRecord[]))
-      .catch((requestError: unknown) => {
-        if (!(requestError instanceof DOMException && requestError.name === 'AbortError')) setError('Unable to load game data.')
+      .then((entries) => {
+        if (!controller.signal.aborted) setCollectionData({ category: active, records: entries })
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .catch(() => {
+        if (!controller.signal.aborted) setCollectionData({ category: active, records: noRecords, error: 'Unable to load game data.' })
+      })
     return () => controller.abort()
   }, [active])
 
   useEffect(() => { setQuery(searchParams.get('q') ?? '') }, [active, searchParams])
+
+  useEffect(() => {
+    if (selection === null || loading || error) return
+    selectedHeading.current?.focus({ preventScroll: true })
+    selectedHeading.current?.scrollIntoView?.({ block: 'start' })
+  }, [selection, selectedRecord, locationKey, loading, error])
 
   const resolvedActive: Category = active ?? 'characters'
   const activeCollection = getDatabaseCollection(resolvedActive)
@@ -69,14 +83,38 @@ export default function DatabaseCollectionPage(): JSX.Element {
           <div className="min-h-[28rem]">
             {loading && <div className="divide-y divide-border/40">{[1, 2, 3, 4, 5].map((item) => <div key={item} className="h-20 animate-pulse bg-background/15" />)}</div>}
             {error && <p className="m-4 rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-danger">{error}</p>}
+            {!loading && !error && selection !== null && !selectedRecord && <div className="border-b border-border px-4 py-4 sm:px-6">
+              <h3 ref={selectedHeading} tabIndex={-1} className="scroll-mt-28 text-sm font-bold text-text">Class record unavailable</h3>
+              <p className="mt-1 text-sm text-muted">This record may have been removed.</p>
+              <BrowseClasses />
+            </div>}
             {!loading && !error && filteredRecords.length === 0 && <div className="py-24 text-center"><p className="font-bold text-text">No matching records</p><p className="mt-1 text-sm text-muted">Adjust your filter and try again.</p></div>}
-            {!loading && !error && filteredRecords.length > 0 && <div className="divide-y divide-border/45">{filteredRecords.map((record) => <RecordRow key={record.id} category={active} record={record} />)}</div>}
+            {!loading && !error && filteredRecords.length > 0 && <div className="divide-y divide-border/45">{filteredRecords.map((record) => record === selectedRecord
+              ? <SelectedClassRow key={record.id} record={selectedRecord} headingRef={selectedHeading} />
+              : <RecordRow key={record.id} category={active} record={record} />)}</div>}
           </div>
         </section>
       </main>
       <AppFooter />
     </div>
   )
+}
+
+function SelectedClassRow({ record, headingRef }: { record: GameClass; headingRef: Ref<HTMLHeadingElement> }) {
+  return <article aria-current="true" aria-labelledby="selected-class" className="border-l-2 border-l-primary bg-primary/[0.07] px-4 py-4 sm:px-6">
+    <h3 ref={headingRef} id="selected-class" tabIndex={-1} className="scroll-mt-28 break-words text-base font-bold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">{record.name}</h3>
+    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+      <div className="min-w-0 break-words"><dt className="text-muted">Resource</dt><dd className="font-semibold text-text">{record.resource}</dd></div>
+      <div className="min-w-0 break-words"><dt className="text-muted">Armor</dt><dd className="font-semibold text-text">{record.armor}</dd></div>
+      <div className="min-w-0 break-words"><dt className="text-muted">Roles</dt><dd className="font-semibold capitalize text-text">{record.roles.join(', ')}</dd></div>
+      <div className="col-span-full min-w-0 break-words"><dt className="text-muted">Description</dt><dd className="mt-1 whitespace-pre-wrap leading-6 text-text">{record.description}</dd></div>
+    </dl>
+    <BrowseClasses />
+  </article>
+}
+
+function BrowseClasses() {
+  return <Link to="/database/classes" className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4">Browse all classes</Link>
 }
 
 function RecordRow({ category, record }: { category: Category; record: DatabaseRecord }) {

@@ -1,0 +1,20 @@
+$kind: http-request
+name: Abstain when an unlock level is missing
+method: POST
+url: '{{assistantOrigin}}/api/assistant/ask'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    { "question": "What level unlocks plate armor for Warrior?" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      const body = pm.response.json();
+      pm.test("The armor field does not establish an unlock level", () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.status).to.equal("insufficient_evidence");
+        pm.expect(body.sources).to.be.empty;
+      });

@@ -17,7 +17,9 @@ function run(command, args, cwd = root) {
 
 try {
   run(process.execPath, [process.env.npm_execpath, '--prefix', 'backend', 'run', 'build'])
-  for (const [service, project] of [['auth', 'WoWiki.Auth.Api'], ['gateway', 'WoWiki.Gateway']]) {
+  const services = [['auth', 'WoWiki.Auth.Api'], ['gateway', 'WoWiki.Gateway']]
+  if (env.WOWIKI_E2E_ASSISTANT && env.WOWIKI_E2E_ASSISTANT !== 'offline') services.push(['assistant', 'WoWiki.Assistant.Api'])
+  for (const [service, project] of services) {
     run('dotnet', ['build', `services/${service}/src/${project}`, '--output', join(dataDirectory, service), '--nologo'])
   }
   run(process.execPath, [join(root, 'node_modules/@playwright/test/cli.js'), 'test', '--config', join(root, 'tests/e2e/playwright.config.ts'), ...process.argv.slice(2)])

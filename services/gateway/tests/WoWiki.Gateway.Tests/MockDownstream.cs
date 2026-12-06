@@ -28,6 +28,8 @@ internal sealed class MockDownstream(string serviceName) : IAsyncDisposable
             service = serviceName,
             path = context.Request.Path.Value,
             correlationId = context.Request.Headers["X-Correlation-ID"].FirstOrDefault(),
+            hasCookie = context.Request.Headers.ContainsKey("Cookie"),
+            hasAuthorization = context.Request.Headers.ContainsKey("Authorization"),
         }));
 
         await _application.StartAsync();

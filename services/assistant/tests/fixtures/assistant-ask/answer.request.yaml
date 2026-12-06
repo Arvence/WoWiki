@@ -1,0 +1,27 @@
+$kind: http-request
+name: Answer with public class evidence
+method: POST
+url: '{{assistantOrigin}}/api/assistant/ask'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    { "question": "What resource does Warrior use?" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      const body = pm.response.json();
+      pm.test("Answer includes one canonical source for Rage", () => {
+        pm.response.to.have.status(200);
+        pm.expect(body.status).to.equal("answered");
+        pm.expect(body.answer).to.include("Rage");
+        pm.expect(body.sources).to.deep.equal([
+          { id: "classes:1", title: "Warrior", fields: ["resource"], href: "/database/classes?record=1" }
+        ]);
+      });
+      pm.test("Response has a correlation ID and is not cached", () => {
+        pm.expect(pm.response.headers.get("X-Correlation-ID")).to.match(/^[0-9a-f]{32}$/);
+        pm.expect(pm.response.headers.get("Cache-Control")).to.equal("no-store");
+      });

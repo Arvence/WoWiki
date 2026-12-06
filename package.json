@@ -7,7 +7,9 @@
     "start:auth": "cd services/auth && dotnet run --project src/WoWiki.Auth.Api",
     "start:pdf": "cd services/pdf && dotnet run --project src/WoWiki.Pdf.Api -- --environment Development",
     "start:gateway": "cd services/gateway && dotnet run --project src/WoWiki.Gateway -- --environment Development",
-    "start:all": "concurrently --kill-others --names backend,frontend,auth,pdf,gateway --prefix-colors cyan,magenta,green,yellow,blue \"npm run start:backend\" \"npm run start:frontend\" \"npm run start:auth\" \"npm run start:pdf\" \"npm run start:gateway\"",
+    "start:assistant": "cd services/assistant && dotnet run --project src/WoWiki.Assistant.Api",
+    "start:core": "node scripts/start.mjs --core",
+    "start:all": "node scripts/start.mjs",
     "test:e2e": "node tests/e2e/run.mjs"
   },
   "devDependencies": {

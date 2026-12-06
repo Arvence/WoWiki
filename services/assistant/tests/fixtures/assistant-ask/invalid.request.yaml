@@ -1,0 +1,20 @@
+$kind: http-request
+name: Reject a blank question
+method: POST
+url: '{{assistantOrigin}}/api/assistant/ask'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    { "question": "   " }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      const body = pm.response.json();
+      pm.test("Blank input returns a stable validation error", () => {
+        pm.response.to.have.status(400);
+        pm.expect(body.status).to.equal("invalid_question");
+        pm.expect(body.sources).to.be.empty;
+      });

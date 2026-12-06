@@ -1,0 +1,28 @@
+$kind: http-request
+name: Generate a batch of embeddings
+method: POST
+url: http://127.0.0.1:11434/api/embed
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    {
+      "model": "all-minilm:22m",
+      "input": ["Warrior uses Rage.", "Which class changes form?"],
+      "truncate": false
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      const vectors = pm.response.json().embeddings;
+      pm.test("Embedding request succeeds", () => pm.response.to.have.status(200));
+      pm.test("Each input has a vector", () => pm.expect(vectors).to.have.lengthOf(2));
+      pm.test("Both vectors have 384 finite coordinates and nonzero length", () => {
+        pm.expect(vectors.every(vector =>
+          vector.length === 384 &&
+          vector.every(Number.isFinite) &&
+          vector.some(value => value !== 0)
+        )).to.be.true;
+      });
