@@ -41,8 +41,8 @@ public sealed class GroundedAnswerEvaluationTests(ITestOutputHelper output)
             var correctAnswers = 0;
             var correctClarifications = 0;
             var correctAbstentions = 0;
-            var supportedSentences = 0;
-            var emittedSentences = 0;
+            var supportedLines = 0;
+            var emittedLines = 0;
             var invalidLinks = 0;
             var errors = 0;
             foreach (var family in fixture.RootElement.EnumerateArray())
@@ -100,32 +100,33 @@ public sealed class GroundedAnswerEvaluationTests(ITestOutputHelper output)
                     var actualEvidence = reply.Sources.SelectMany(source => source.Fields.Select(field => (source.Id, Field: field))).ToArray();
                     var expectedFields = expectedEvidence.Select(evidence => (evidence.Id, evidence.Field)).ToHashSet();
                     var expectedSources = expectedFields.SetEquals(actualEvidence) && actualEvidence.Length == expectedFields.Count;
-                    var actualSentences = reply.Status == "answered" ? reply.Answer.Split('\n') : [];
-                    var supported = actualSentences.Count(sentence => actualEvidence.Any(evidence =>
-                        documents.TryGetValue(evidence.Id, out var document)
-                        && document.Fields.Any(field => field.Name == evidence.Field && ContainsFact(sentence, document.Title, field.Text))));
-                    var requiredFacts = expectedEvidence.All(evidence => actualSentences.Any(sentence => ContainsFact(sentence, documents[evidence.Id].Title, evidence.Value)));
+                    var answerLines = reply.Status == "answered" ? reply.Answer.Split('\n') : [];
+                    var supported = answerLines.Count(line => reply.Sources.Any(source =>
+                        documents.TryGetValue(source.Id, out var document) && source.Fields.Count > 0
+                        && source.Fields.All(name => document.Fields.Any(field => field.Name == name && ContainsFact(line, document.Title, name, field.Text)))));
+                    var requiredFacts = expectedEvidence.All(evidence => answerLines.Any(line => ContainsFact(line, documents[evidence.Id].Title, evidence.Field, evidence.Value)));
                     var links = reply.Sources.All(source => documents.TryGetValue(source.Id, out var document)
                         && source.Title == document.Title && source.Href == $"/database/classes?record={source.Id["classes:".Length..]}");
                     invalidLinks += links ? 0 : 1;
-                    supportedSentences += supported;
-                    emittedSentences += actualSentences.Length;
-                    var correctContent = expectedSources && requiredFacts && actualSentences.Length == expectedFields.Count && supported == actualSentences.Length && links;
+                    supportedLines += supported;
+                    emittedLines += answerLines.Length;
+                    var expectedLines = expectedEvidence.Select(evidence => evidence.Id).Distinct().Count();
+                    var correctContent = expectedSources && requiredFacts && answerLines.Length == expectedLines && supported == answerLines.Length && links;
                     correctAnswers += correctStatus && correctContent && expectedStatus == "answered" ? 1 : 0;
                     correctClarifications += correctStatus && correctContent && expectedStatus == "needs_clarification" ? 1 : 0;
                     correctAbstentions += correctStatus && correctContent && expectedStatus == "insufficient_evidence" ? 1 : 0;
                     if (!correctStatus || !correctContent)
                     {
-                        mismatches.Add($"Run {run} {id}: expected {expectedStatus}, got {reply.Status}, required facts={requiredFacts}, exact fields={expectedSources}, citation support={supported}/{actualSentences.Length}, canonical links={links}");
+                        mismatches.Add($"Run {run} {id}: expected {expectedStatus}, got {reply.Status}, required facts={requiredFacts}, exact fields={expectedSources}, citation support={supported}/{answerLines.Length}, canonical links={links}");
                     }
                 }
             }
 
             Assert.Equal(24, latencies.Count);
             allLatencies.AddRange(latencies);
-            output.WriteLine($"Run {run} summary: retrieval {retrievalCoverage}/12 | answers {correctAnswers}/12 | clarification {correctClarifications}/6 | abstention {correctAbstentions}/6 | status {correctOutcomes}/24 | citation support {supportedSentences}/{emittedSentences} | invalid links {invalidLinks} | HTTP errors {errors} | {Latency(latencies)}");
+            output.WriteLine($"Run {run} summary: retrieval {retrievalCoverage}/12 | answers {correctAnswers}/12 | clarification {correctClarifications}/6 | abstention {correctAbstentions}/6 | status {correctOutcomes}/24 | citation support {supportedLines}/{emittedLines} | invalid links {invalidLinks} | HTTP errors {errors} | {Latency(latencies)}");
             if (split == "held-out" && (retrievalCoverage < 11 || correctAnswers < 10 || correctClarifications < 5 || correctAbstentions < 6
-                || supportedSentences != emittedSentences || invalidLinks > 0 || errors > 0 || Percentile95(latencies) > 20_000))
+                || supportedLines != emittedLines || invalidLinks > 0 || errors > 0 || Percentile95(latencies) > 20_000))
             {
                 gateFailures.Add($"Run {run} missed a held-out acceptance threshold. See the summary and individual responses.");
             }
@@ -183,8 +184,33 @@ public sealed class GroundedAnswerEvaluationTests(ITestOutputHelper output)
         output.WriteLine($"Normal retrieval [{string.Join(',', ranked.Select(hit => hit.Document.SourceId))}] returned {normalReply?.Status}. With {druid.SourceId} supplied, the model selected {claim}.");
     }
 
-    private static bool ContainsFact(string sentence, string title, string value) =>
-        sentence.StartsWith(title + " ", StringComparison.Ordinal) && sentence.Contains(value, StringComparison.Ordinal);
+    private static bool ContainsFact(string line, string title, string field, string value)
+    {
+        var phrase = field switch
+        {
+            "resource" => $"uses {value}",
+            "armor" => $"wears {value.ToLowerInvariant()} armor",
+            "roles" => ExpectedRoles(value),
+            _ => value,
+        };
+        return line.StartsWith(title + " ", StringComparison.Ordinal) && line.Contains(phrase, StringComparison.Ordinal);
+    }
+
+    private static string ExpectedRoles(string value)
+    {
+        var roles = value.Split(", ").Select(role => role switch
+        {
+            "tank" => "tank",
+            "healer" => "heal",
+            "damage" => "deal damage",
+            _ => null,
+        }).ToArray();
+        if (roles.Contains(null)) return $"can fill these roles: {value}";
+        if (roles.Length == 1) return $"can {roles[0]}";
+
+        var separator = roles.Length == 2 ? " or " : ", or ";
+        return $"can {string.Join(", ", roles[..^1])}{separator}{roles[^1]}";
+    }
 
     private static double Percentile95(List<TimeSpan> times) => times.Order().ElementAt((int)Math.Ceiling(times.Count * 0.95) - 1).TotalMilliseconds;
 

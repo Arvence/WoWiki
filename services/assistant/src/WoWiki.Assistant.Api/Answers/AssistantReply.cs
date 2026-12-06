@@ -6,11 +6,11 @@ internal sealed record AssistantReply(string Status, string Answer, IReadOnlyLis
     internal static AssistantReply Busy() => new("busy", "The assistant is busy. Try again shortly.", []);
     internal static AssistantReply Clarify(string detail) => new("needs_clarification", detail switch
     {
-        "class" => "Which WoWiki class or classes do you mean?",
+        "class" => "Which class do you mean?",
         "preference" => "What matters most to you when choosing a class?",
-        _ => "Which class detail would you like to look up?",
+        _ => "What would you like to know about the class?",
     }, []);
-    internal static AssistantReply InsufficientEvidence() => new("insufficient_evidence", "The available WoWiki class records do not contain enough information to answer.", []);
+    internal static AssistantReply InsufficientEvidence() => new("insufficient_evidence", "I don't have that info in the class records.", []);
     internal static AssistantReply ContentUnavailable() => new("content_unavailable", "WoWiki class data is temporarily unavailable. Try again shortly.", []);
     internal static AssistantReply ModelUnavailable() => new("model_unavailable", "The assistant is temporarily unable to generate a reply. Try again shortly.", []);
 

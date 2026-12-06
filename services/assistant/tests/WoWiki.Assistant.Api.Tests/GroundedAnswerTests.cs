@@ -96,12 +96,59 @@ public sealed class GroundedAnswerTests
         Assert.True(response.Headers.CacheControl?.NoStore);
         var body = await ReadReplyAsync(response);
         Assert.Equal("answered", body.Status);
-        Assert.Equal("Warrior lists Rage as its resource.", body.Answer);
+        Assert.Equal("Warrior uses Rage.", body.Answer);
         var citation = Assert.Single(body.Sources);
         Assert.Equal("classes:1", citation.Id);
         Assert.Equal("Warrior", citation.Title);
         Assert.Equal("resource", Assert.Single(citation.Fields));
         Assert.Equal("/database/classes?record=1", citation.Href);
+    }
+
+    [Theory]
+    [InlineData("What fuels a Paladin's abilities?", "4", "resource", "Mana", "Paladin uses Mana.")]
+    [InlineData("What armor does Mage wear?", "2", "armor", "Cloth", "Mage wears cloth armor.")]
+    [InlineData("What roles can Warrior play?", "1", "roles", "tank, damage", "Warrior can tank or deal damage.")]
+    [InlineData("What roles can Paladin play?", "4", "roles", "tank, healer, damage", "Paladin can tank, heal, or deal damage.")]
+    [InlineData("What resources does Druid use?", "7", "resource", "Mana, Rage, or Energy", "Druid uses Mana, Rage, or Energy.")]
+    [InlineData("How is Hunter described?", "5", "description", "A ranged tracker who fights alongside a loyal beast companion.", "Hunter — A ranged tracker who fights alongside a loyal beast companion.")]
+    public async Task FormatsAConfirmedClassFactAsADirectAnswer(string question, string id, string field, string value, string expected)
+    {
+        var claim = JsonSerializer.Serialize(new { sourceId = $"classes:{id}", field, value });
+        using var factory = CreateFactory(content: PublicClassFixture, model: (_, _) => Task.FromResult(Chat(Answered(claim))));
+        using var client = factory.CreateClient();
+
+        using var response = await AskAsync(client, question);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("answered", reply.Status);
+        Assert.Equal(expected, reply.Answer);
+        var source = Assert.Single(reply.Sources);
+        Assert.Equal($"classes:{id}", source.Id);
+        Assert.Equal(field, Assert.Single(source.Fields));
+        Assert.Equal($"/database/classes?record={id}", source.Href);
+    }
+
+    [Fact]
+    public async Task GroupsConfirmedComparisonFactsOnOneLinePerClass()
+    {
+        const string claims = """
+            {"sourceId":"classes:4","field":"resource","value":"Mana"},
+            {"sourceId":"classes:1","field":"resource","value":"Rage"},
+            {"sourceId":"classes:4","field":"armor","value":"Plate"}
+            """;
+        using var factory = CreateFactory(content: PublicClassFixture, model: (_, _) => Task.FromResult(Chat(Answered(claims))));
+        using var client = factory.CreateClient();
+
+        using var response = await AskAsync(client, "Compare Paladin's resource and armor with Warrior's resource.");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("answered", reply.Status);
+        Assert.Equal("Paladin uses Mana and wears plate armor.\nWarrior uses Rage.", reply.Answer);
+        Assert.Equal(new[] { "classes:4", "classes:1" }, reply.Sources.Select(source => source.Id));
+        Assert.Equal(new[] { "resource", "armor" }, reply.Sources[0].Fields);
+        Assert.Equal("resource", Assert.Single(reply.Sources[1].Fields));
     }
 
     [Theory]
@@ -193,8 +240,9 @@ public sealed class GroundedAnswerTests
     }
 
     [Theory]
-    [InlineData("needs_clarification", "class", "Which WoWiki class or classes do you mean?")]
-    [InlineData("insufficient_evidence", "none", "The available WoWiki class records do not contain enough information to answer.")]
+    [InlineData("needs_clarification", "class", "Which class do you mean?")]
+    [InlineData("needs_clarification", "attribute", "What would you like to know about the class?")]
+    [InlineData("insufficient_evidence", "none", "I don't have that info in the class records.")]
     public async Task RendersUnansweredOutcomesWithoutCitations(string status, string reason, string answer)
     {
         var selection = JsonSerializer.Serialize(new { status, clarification = reason, claims = Array.Empty<object>() });
@@ -376,6 +424,9 @@ public sealed class GroundedAnswerTests
             });
         });
     }
+
+    private static async Task<HttpResponseMessage> PublicClassFixture(HttpRequestMessage _, CancellationToken cancellationToken) =>
+        Json(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "classes.json"), cancellationToken));
 
     private static Task<HttpResponseMessage> Unexpected(HttpRequestMessage _, CancellationToken __) => throw new InvalidOperationException("No downstream request expected.");
 

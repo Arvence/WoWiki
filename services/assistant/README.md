@@ -77,7 +77,7 @@ Invoke-RestMethod http://localhost:8080/api/assistant/ask -Method Post -ContentT
 ```json
 {
   "status": "answered",
-  "answer": "Warrior lists Rage as its resource.",
+  "answer": "Warrior uses Rage.",
   "sources": [{ "id": "classes:1", "title": "Warrior", "fields": ["resource"], "href": "/database/classes?record=1" }]
 }
 ```

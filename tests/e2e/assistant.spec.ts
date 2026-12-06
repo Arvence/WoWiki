@@ -43,7 +43,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       expect(requests).toBe(0)
 
       const answered = await ask(page, resourceQuestion)
-      expect(answered).toMatchObject({ status: 'answered', sources: [{ id: 'classes:1', fields: ['resource'] }] })
+      expect(answered).toMatchObject({ status: 'answered', answer: 'Warrior uses Rage.', sources: [{ id: 'classes:1', fields: ['resource'] }] })
       await expect(examples).toHaveCount(0)
       const source = page.getByRole('link', { name: 'Warrior Resource' })
       await expect(source).toHaveAttribute('href', '/database/classes?record=1')
@@ -62,7 +62,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
 
       await page.goto('/database')
       const insufficient = await ask(page, 'What level unlocks plate armor for Warrior?')
-      expect(insufficient).toMatchObject({ status: 'insufficient_evidence', sources: [] })
+      expect(insufficient).toMatchObject({ status: 'insufficient_evidence', answer: "I don't have that info in the class records.", sources: [] })
       await expect(page.getByRole('link', { name: 'Browse classes', exact: true })).toBeVisible()
       expect(await page.locator('html').evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(viewport.width)
 

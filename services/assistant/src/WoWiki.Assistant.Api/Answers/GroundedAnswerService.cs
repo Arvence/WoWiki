@@ -114,8 +114,9 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
             return AssistantReply.Clarify("class");
         }
 
-        var answer = string.Join('\n', claims.Select(claim => FormatFact(claim.Source.Title, claim.Field)));
-        var sources = claims.GroupBy(claim => claim.Source).Select(group => new AssistantSource(group.Key.SourceId, group.Key.Title,
+        var citedClasses = claims.GroupBy(claim => claim.Source).ToArray();
+        var answer = string.Join('\n', citedClasses.Select(group => FormatClass(group.Key.Title, group.Select(claim => claim.Field))));
+        var sources = citedClasses.Select(group => new AssistantSource(group.Key.SourceId, group.Key.Title,
             group.Select(claim => claim.Field.Name).ToArray(), $"/database/classes?record={group.Key.SourceId["classes:".Length..]}")).ToArray();
         return new AssistantReply("answered", answer, sources);
     }
@@ -133,11 +134,58 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
         return clueCount > 0 && matches.Count(clues => clues.Length == clueCount) > 1;
     }
 
-    private static string FormatFact(string name, SearchField field) => field.Name switch
+    private static string FormatClass(string name, IEnumerable<SearchField> fields)
     {
-        "description" => $"{name} — {field.Text}",
-        "roles" => $"{name} lists these roles: {field.Text}.",
-        _ => $"{name} lists {field.Text} as its {field.Name}.",
+        var details = new List<string>();
+        string? description = null;
+        foreach (var field in fields)
+        {
+            switch (field.Name)
+            {
+                case "resource":
+                    details.Add($"uses {field.Text}");
+                    break;
+                case "armor":
+                    var armor = field.Text.ToLowerInvariant();
+                    details.Add(armor is "cloth" or "leather" or "mail" or "plate" ? $"wears {armor} armor" : $"wears {field.Text}");
+                    break;
+                case "roles":
+                    details.Add(FormatRoles(field));
+                    break;
+                case "description":
+                    description = field.Text;
+                    break;
+            }
+        }
+
+        if (details.Count == 0) return $"{name} — {description}";
+
+        var summary = $"{name} {JoinPhrases(details, "and")}.";
+        return description is null ? summary : $"{summary} {description}";
+    }
+
+    private static string FormatRoles(SearchField field)
+    {
+        var roles = field.ExactTerms;
+        if (roles is not { Count: > 0 } || roles.Any(role => role is not ("tank" or "healer" or "damage")))
+        {
+            return $"can fill these roles: {field.Text}";
+        }
+
+        var actions = roles.Select(role => role switch
+        {
+            "healer" => "heal",
+            "damage" => "deal damage",
+            _ => role,
+        }).ToArray();
+        return $"can {JoinPhrases(actions, "or")}";
+    }
+
+    private static string JoinPhrases(IReadOnlyList<string> phrases, string conjunction) => phrases.Count switch
+    {
+        1 => phrases[0],
+        2 => $"{phrases[0]} {conjunction} {phrases[1]}",
+        _ => $"{string.Join(", ", phrases.Take(phrases.Count - 1))}, {conjunction} {phrases[^1]}",
     };
 
     private void Log(string correlationId, string outcome, double contentMs, double retrievalMs, double modelMs, ModelOutput? result, string[] selectedIds)

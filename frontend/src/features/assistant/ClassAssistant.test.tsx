@@ -13,7 +13,7 @@ vi.mock('./assistantService', async (importOriginal) => ({ ...await importOrigin
 const question = 'What resource does Warrior use?'
 const answer: AssistantReply = {
   status: 'answered',
-  answer: 'Warrior lists Rage as its resource.',
+  answer: 'Warrior uses Rage.',
   sources: [{ id: 'classes:1', title: 'Warrior', fields: ['resource'], href: '/database/classes?record=1' }],
 }
 
