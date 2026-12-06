@@ -61,6 +61,18 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       await expectWarrior(page)
 
       await page.goto('/database')
+      if (mode === 'real' && viewport.width >= 1280) {
+        const paraphrase = await ask(page, "What fuels a Paladin's abilities?")
+        expect(paraphrase).toMatchObject({ status: 'answered', answer: 'Paladin uses Mana.', sources: [{ id: 'classes:4', fields: ['resource'] }] })
+        const comparison = await ask(page, 'What resources do Paladin and Warrior use?')
+        expect(comparison.status).toBe('answered')
+        expect(comparison.answer.split('\n').sort()).toEqual(['Paladin uses Mana.', 'Warrior uses Rage.'])
+        expect(comparison.sources).toHaveLength(2)
+        expect(comparison.sources).toEqual(expect.arrayContaining([
+          expect.objectContaining({ id: 'classes:4', fields: ['resource'] }),
+          expect.objectContaining({ id: 'classes:1', fields: ['resource'] }),
+        ]))
+      }
       const insufficient = await ask(page, 'What level unlocks plate armor for Warrior?')
       expect(insufficient).toMatchObject({ status: 'insufficient_evidence', answer: "I don't have that info in the class records.", sources: [] })
       await expect(page.getByRole('link', { name: 'Browse classes', exact: true })).toBeVisible()
