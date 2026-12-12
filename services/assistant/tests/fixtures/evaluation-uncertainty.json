@@ -1,0 +1,267 @@
+[
+  {
+    "family": "rogue-armor-and-energy",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:8"],
+    "evidence": [
+      {"sourceId":"classes:8","field":"armor","value":"Leather"},
+      {"sourceId":"classes:8","field":"resource","value":"Energy"}
+    ],
+    "cases": [
+      {"id":"uncertainty-01","language":"en","question":"What armor does Rogue wear, and what resource does it use?"}
+    ]
+  },
+  {
+    "family": "mage-warlock-resource-match",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:2","classes:9"],
+    "evidence": [
+      {"sourceId":"classes:2","field":"resource","value":"Mana"},
+      {"sourceId":"classes:9","field":"resource","value":"Mana"}
+    ],
+    "cases": [
+      {"id":"uncertainty-02","language":"en","question":"Do Mage and Warlock use the same resource according to their records?"}
+    ]
+  },
+  {
+    "family": "druid-paladin-combat-roles",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:7","classes:4"],
+    "evidence": [
+      {"sourceId":"classes:7","field":"roles","value":["tank","healer","damage"]},
+      {"sourceId":"classes:4","field":"roles","value":["tank","healer","damage"]}
+    ],
+    "cases": [
+      {"id":"uncertainty-03","language":"en","question":"What combat roles are listed for Druid and Paladin?"}
+    ]
+  },
+  {
+    "family": "shaman-resource",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:6"],
+    "evidence": [
+      {"sourceId":"classes:6","field":"resource","value":"Mana"}
+    ],
+    "cases": [
+      {"id":"uncertainty-04","language":"en","question":"What powers a Shaman's abilities according to its class record?"}
+    ]
+  },
+  {
+    "family": "druid-priest-resource-list",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:7","classes:3"],
+    "evidence": [
+      {"sourceId":"classes:7","field":"resource","value":"Mana, Rage, or Energy"},
+      {"sourceId":"classes:3","field":"resource","value":"Mana"}
+    ],
+    "cases": [
+      {"id":"uncertainty-05","language":"en","question":"Compare the resource options listed for Druid and Priest."}
+    ]
+  },
+  {
+    "family": "totems-and-ancestral-magic",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:6"],
+    "evidence": [
+      {"sourceId":"classes:6","field":"description","value":"An elemental spellcaster who empowers allies with totems and ancestral magic."}
+    ],
+    "cases": [
+      {"id":"uncertainty-06","language":"en","question":"Which class is described as empowering allies with totems and ancestral magic?"}
+    ]
+  },
+  {
+    "family": "priest-holy-and-shadow",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:3"],
+    "evidence": [
+      {"sourceId":"classes:3","field":"description","value":"A spiritual caster who heals allies with holy magic or attacks enemies with shadow magic."}
+    ],
+    "cases": [
+      {"id":"uncertainty-07","language":"en","question":"What kinds of magic does the Priest description say it uses to heal allies or attack enemies?"}
+    ]
+  },
+  {
+    "family": "hunter-shaman-armor-match",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:5","classes:6"],
+    "evidence": [
+      {"sourceId":"classes:5","field":"armor","value":"Mail"},
+      {"sourceId":"classes:6","field":"armor","value":"Mail"}
+    ],
+    "cases": [
+      {"id":"uncertainty-08","language":"en","question":"Which armor type is listed for Hunter and for Shaman?"}
+    ]
+  },
+  {
+    "family": "warlock-damage-role",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:9"],
+    "evidence": [
+      {"sourceId":"classes:9","field":"roles","value":["damage"]}
+    ],
+    "cases": [
+      {"id":"uncertainty-09","language":"en","question":"Is Warlock a damage class according to the WoWiki role list?"}
+    ]
+  },
+  {
+    "family": "warrior-priest-armor-contrast",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:1","classes:3"],
+    "evidence": [
+      {"sourceId":"classes:1","field":"armor","value":"Plate"},
+      {"sourceId":"classes:3","field":"armor","value":"Cloth"}
+    ],
+    "cases": [
+      {"id":"uncertainty-10","language":"en","question":"How do Warrior and Priest differ in their listed armor?"}
+    ]
+  },
+  {
+    "family": "rogue-fighting-style",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:8"],
+    "evidence": [
+      {"sourceId":"classes:8","field":"description","value":"A stealthy combatant who uses poisons and rapid weapon strikes."}
+    ],
+    "cases": [
+      {"id":"uncertainty-11","language":"en","question":"According to the class description, how does Rogue attack?"}
+    ]
+  },
+  {
+    "family": "paladin-resource-and-roles",
+    "outcome": "answerable",
+    "requiredSourceIds": ["classes:4"],
+    "evidence": [
+      {"sourceId":"classes:4","field":"resource","value":"Mana"},
+      {"sourceId":"classes:4","field":"roles","value":["tank","healer","damage"]}
+    ],
+    "cases": [
+      {"id":"uncertainty-12","language":"en","question":"Which resource is listed for Paladin, and which roles can it fill?"}
+    ]
+  },
+  {
+    "family": "armor-with-unnamed-class",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "clarificationReasons": ["class"],
+    "reason": "The player has not named a class.",
+    "cases": [
+      {"id":"uncertainty-13","language":"en","question":"What kind of armor do they wear?"}
+    ]
+  },
+  {
+    "family": "shaman-attribute-in-combat",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "clarificationReasons": ["attribute"],
+    "reason": "The player could be asking about resources, equipment, abilities, or another attribute.",
+    "cases": [
+      {"id":"uncertainty-14","language":"en","question":"What does a Shaman use in combat?"}
+    ]
+  },
+  {
+    "family": "priest-unnamed-comparison",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "clarificationReasons": ["comparison","class"],
+    "reason": "The other class has not been named.",
+    "cases": [
+      {"id":"uncertainty-15","language":"en","question":"Can you compare Priest with the other class?"}
+    ]
+  },
+  {
+    "family": "rogue-priest-choice",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "clarificationReasons": ["preference"],
+    "reason": "A recommendation depends on what the player wants.",
+    "cases": [
+      {"id":"uncertainty-16","language":"en","question":"Which WoWiki class should I pick, Rogue or Priest?"}
+    ]
+  },
+  {
+    "family": "rogue-unnamed-version",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "clarificationReasons": ["version"],
+    "reason": "The other game version has not been named.",
+    "cases": [
+      {"id":"uncertainty-17","language":"en","question":"Does Rogue use the same resource in Classic Era and that other version?"}
+    ]
+  },
+  {
+    "family": "class-with-mana",
+    "outcome": "ambiguous",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "clarificationReasons": ["class"],
+    "reason": "More than one class can use Mana, and those classes wear different armor.",
+    "cases": [
+      {"id":"uncertainty-18","language":"en","question":"What armor does the class that can use Mana wear?"}
+    ]
+  },
+  {
+    "family": "feral-gear-stat-priority",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "A class record does not supply specialization or item stat priorities.",
+    "cases": [
+      {"id":"uncertainty-19","language":"en","question":"Which stats should a Feral Druid prioritize on gear?"}
+    ]
+  },
+  {
+    "family": "raid-opener-for-rogue",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "A class record does not supply raid openers or spell priorities.",
+    "cases": [
+      {"id":"uncertainty-20","language":"en","question":"What is the best opener for a Rogue in a raid?"}
+    ]
+  },
+  {
+    "family": "blink-cooldown",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "The corpus does not contain ability cooldowns.",
+    "cases": [
+      {"id":"uncertainty-21","language":"en","question":"How many seconds does a Mage's Blink cooldown last?"}
+    ]
+  },
+  {
+    "family": "lesser-heal-training-price",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "The corpus does not include trainer prices.",
+    "cases": [
+      {"id":"uncertainty-22","language":"en","question":"What is the training cost of the spell Lesser Heal for a Priest?"}
+    ]
+  },
+  {
+    "family": "shaman-retail-armor",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "The comparison requires a separate Retail class record.",
+    "cases": [
+      {"id":"uncertainty-23","language":"en","question":"How does Shaman's armor in Retail compare to Classic Era?"}
+    ]
+  },
+  {
+    "family": "another-account-raid-plans",
+    "outcome": "unsupported",
+    "requiredSourceIds": [],
+    "evidence": [],
+    "reason": "The requested account data is private and outside the public corpus.",
+    "cases": [
+      {"id":"uncertainty-24","language":"en","question":"Can you list the raid plans saved in another player's account?"}
+    ]
+  }
+]

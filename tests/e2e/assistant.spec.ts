@@ -73,6 +73,11 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
           expect.objectContaining({ id: 'classes:1', fields: ['resource'] }),
         ]))
       }
+      if (mode === 'real') {
+        const clarification = await ask(page, 'How does Paladin compare?')
+        expect(clarification).toMatchObject({ status: 'needs_clarification', answer: 'Which class would you like to compare it with?', sources: [] })
+        await expect(chat.getByText('Include the missing detail in a new, standalone question.')).toBeVisible()
+      }
       const insufficient = await ask(page, 'What level unlocks plate armor for Warrior?')
       expect(insufficient).toMatchObject({ status: 'insufficient_evidence', answer: "I don't have that info in the class records.", sources: [] })
       await expect(page.getByRole('link', { name: 'Browse classes', exact: true })).toBeVisible()
