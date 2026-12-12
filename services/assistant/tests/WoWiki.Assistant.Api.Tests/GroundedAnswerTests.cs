@@ -107,6 +107,8 @@ public sealed class GroundedAnswerTests
     [Theory]
     [InlineData("What fuels a Paladin's abilities?", "4", "resource", "Mana", "Paladin uses Mana.")]
     [InlineData("What armor does Mage wear?", "2", "armor", "Cloth", "Mage wears cloth armor.")]
+    [InlineData("What does Mage use for armor?", "2", "armor", "Cloth", "Mage wears cloth armor.")]
+    [InlineData("What armor does Mage wear in Classic Era, not in Retail?", "2", "armor", "Cloth", "Mage wears cloth armor.")]
     [InlineData("What roles can Warrior play?", "1", "roles", "tank, damage", "Warrior can tank or deal damage.")]
     [InlineData("What roles can Paladin play?", "4", "roles", "tank, healer, damage", "Paladin can tank, heal, or deal damage.")]
     [InlineData("What resources does Druid use?", "7", "resource", "Mana, Rage, or Energy", "Druid uses Mana, Rage, or Energy.")]
@@ -240,16 +242,19 @@ public sealed class GroundedAnswerTests
     }
 
     [Theory]
-    [InlineData("needs_clarification", "class", "Which class do you mean?")]
-    [InlineData("needs_clarification", "attribute", "What would you like to know about the class?")]
-    [InlineData("insufficient_evidence", "none", "I don't have that info in the class records.")]
-    public async Task RendersUnansweredOutcomesWithoutCitations(string status, string reason, string answer)
+    [InlineData("Which of those two wears heavier armor?", "needs_clarification", "class", "Which class do you mean?")]
+    [InlineData("Tell me about Mage's options.", "needs_clarification", "attribute", "Do you mean its resource, armor, roles, or something else?")]
+    [InlineData("Which version has the same armor for Paladin?", "needs_clarification", "version", "Which WoW version do you mean?")]
+    [InlineData("Which classes count as support?", "needs_clarification", "role", "What kind of role do you mean?")]
+    [InlineData("Can you compare Paladin's resource with the other class?", "needs_clarification", "comparison", "Which class would you like to compare it with?")]
+    [InlineData("What spell rotation should a damage Paladin use?", "insufficient_evidence", "none", "I don't have that info in the class records.")]
+    public async Task RendersUnansweredOutcomesWithoutCitations(string question, string status, string reason, string answer)
     {
         var selection = JsonSerializer.Serialize(new { status, clarification = reason, claims = Array.Empty<object>() });
         using var factory = CreateFactory(model: (_, _) => Task.FromResult(Chat(selection)));
         using var client = factory.CreateClient();
 
-        using var response = await AskAsync(client, "Which of those two wears heavier armor?");
+        using var response = await AskAsync(client, question);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadReplyAsync(response);
@@ -259,11 +264,35 @@ public sealed class GroundedAnswerTests
     }
 
     [Theory]
+    [InlineData("What does Mage use?", "Do you mean its resource, armor, roles, or something else?")]
+    [InlineData("Can you tell me what a Mage uses?", "Do you mean its resource, armor, roles, or something else?")]
+    [InlineData("How does Paladin compare?", "Which class would you like to compare it with?")]
+    [InlineData("Is Paladin's armor the same in that version as in Classic Era?", "Which WoW version do you mean?")]
+    [InlineData("Does Paladin wear the same armor in Classic Era and the other version?", "Which WoW version do you mean?")]
+    public async Task ClarifiesAnIncompleteQuestionWithoutCallingTheModel(string question, string expectedAnswer)
+    {
+        using var factory = CreateFactory(content: PublicClassFixture, model: Unexpected);
+        using var client = factory.CreateClient();
+
+        using var response = await AskAsync(client, question);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("needs_clarification", reply.Status);
+        Assert.Equal(expectedAnswer, reply.Answer);
+        Assert.Empty(reply.Sources);
+    }
+
+    [Theory]
     [InlineData("What level unlocks plate armor for Warrior?")]
     [InlineData("When can a Warrior start wearing Plate?")]
-    public async Task AbstainsOnProgressionWithoutAskingTheModelToInferItFromArmor(string question)
+    [InlineData("When does a Hunter get the ability to track beasts?")]
+    [InlineData("Does Retail Mage use the same resource as Classic Era Mage?")]
+    [InlineData("Can you compare the Mage resource in Retail with the one in Classic Era?")]
+    [InlineData("How does Mage's armor differ between Classic Era and Retail?")]
+    public async Task AbstainsOnKnownUnsupportedQuestionsWithoutCallingTheModel(string question)
     {
-        using var factory = CreateFactory(content: (_, _) => Task.FromResult(Json("""[{"id":"1","name":"Warrior","armor":"Plate"}]""")), model: Unexpected);
+        using var factory = CreateFactory(content: PublicClassFixture, model: Unexpected);
         using var client = factory.CreateClient();
 
         using var response = await AskAsync(client, question);

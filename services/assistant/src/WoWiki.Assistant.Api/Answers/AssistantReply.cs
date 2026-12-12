@@ -8,7 +8,10 @@ internal sealed record AssistantReply(string Status, string Answer, IReadOnlyLis
     {
         "class" => "Which class do you mean?",
         "preference" => "What matters most to you when choosing a class?",
-        _ => "What would you like to know about the class?",
+        "version" => "Which WoW version do you mean?",
+        "role" => "What kind of role do you mean?",
+        "comparison" => "Which class would you like to compare it with?",
+        _ => "Do you mean its resource, armor, roles, or something else?",
     }, []);
     internal static AssistantReply InsufficientEvidence() => new("insufficient_evidence", "I don't have that info in the class records.", []);
     internal static AssistantReply ContentUnavailable() => new("content_unavailable", "WoWiki class data is temporarily unavailable. Try again shortly.", []);

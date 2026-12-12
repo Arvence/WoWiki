@@ -8,8 +8,15 @@ namespace WoWiki.Assistant.Api.Answers;
 internal sealed class GroundedAnswerService(ClassContentClient content, OllamaChatClient model, SemaphoreSlim requestGate, ILogger<GroundedAnswerService> logger)
 {
     private const int MaximumFieldLength = 256;
+    private const string VersionComparisonConnector = @"[^?!.]*\b(?:with|as|and|to|versus|vs\.?)\s+(?:the\s+one\s+)?(?:in\s+)?";
     private static readonly Regex SpecifiedByClue = new(@"\b(?:the|that)\s+class\s+(?:that|which|with)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex ProgressionQuestion = new(@"\b(?:levels?|level(?:l)?ing|unlock(?:s|ed|ing)?)\b|\bwhen\b.*\b(?:wear\w*|equip\w*|learn\w*)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex ProgressionQuestion = new(
+        @"\b(?:levels?|level(?:l)?ing|unlock(?:s|ed|ing)?)\b|\bwhen\b.*\b(?:wear\w*|equip\w*|learn\w*)\b|" +
+        @"\bwhen\s+(?:can|do(?:es)?)\b.*\b(?:get|gain|acquire)s?\s+(?:(?:an?|the)\s+)?(?:abilit(?:y|ies)|spells?)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex IncompleteClassQuestion = new(@"^\s*(?:(?:can|could)\s+you\s+tell\s+me\s+)?(?:what|how)\s+(?:does\s+)?(?:(?:a|an|the)\s+)?(?<title>[\w -]+?)\s+(?<verb>uses?|compares?)\s*[?!.]*\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex UnresolvedVersionReference = new(@"\b(?:in|and|with|compare|versus)\s+(?:that|another|the\s+other)\s+version(?=\s*(?:[?!.]*$|\b(?:as|with|to|from|against|versus)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex RetailVersionComparison = new($@"\b(?:retail\b{VersionComparisonConnector}classic\s+era|classic\s+era\b{VersionComparisonConnector}retail)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     internal async Task<AssistantReply> AskAsync(string question, string correlationId, CancellationToken cancellationToken)
     {
@@ -30,9 +37,22 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
             var classes = await content.GetClassesAsync(cancellationToken);
             contentTimer.Stop();
             cancellationToken.ThrowIfCancellationRequested();
-            if (classes.Count == 0 || ProgressionQuestion.IsMatch(question))
+            if (classes.Count == 0 || ProgressionQuestion.IsMatch(question) || RetailVersionComparison.IsMatch(question))
             {
                 return Track(AssistantReply.InsufficientEvidence());
+            }
+
+            if (UnresolvedVersionReference.IsMatch(question))
+            {
+                return Track(AssistantReply.Clarify("version"));
+            }
+
+            var incomplete = IncompleteClassQuestion.Match(question);
+            var mentionedClass = incomplete.Groups["title"].Value;
+            if (incomplete.Success && classes.Any(record => record.Name.Equals(mentionedClass, StringComparison.OrdinalIgnoreCase)))
+            {
+                var detail = incomplete.Groups["verb"].Value.StartsWith("compare", StringComparison.OrdinalIgnoreCase) ? "comparison" : "attribute";
+                return Track(AssistantReply.Clarify(detail));
             }
 
             retrievalTimer.Start();
