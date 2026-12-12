@@ -212,6 +212,23 @@ The measured source was based on commit `58611591886a38b636c05f64cf6f8e3e56d738c
 
 The held-out test intentionally fails its acceptance thresholds on this candidate. Any follow-up tuning needs a fresh blind set before making a new release-quality claim.
 
+### Fresh uncertainty evaluation
+
+The [uncertainty fixture](tests/fixtures/evaluation-uncertainty.json) freezes 24 new English questions against the nine starter records. The acceptance thresholds are 10 of 12 fully supported answers, 5 of 6 relevant clarifications, and 6 of 6 correct declines. Every emitted answer line needs citation support and every source link must identify the exact record. The scorer reports retrieval and latency separately for this set.
+
+With the pinned Ollama model and the gateway running against a disposable starter database, run this from the repository root. The fixture SHA-256 with LF line endings is `120494fd08bb2a99cf5326d622663be6bb3c4251d10f9a23e85458f23fd1b6ba`.
+
+```powershell
+$env:WOWIKI_ASSISTANT_EVAL_ORIGIN = 'http://localhost:8080'
+$env:WOWIKI_ASSISTANT_EVAL_SPLIT = 'uncertainty'
+dotnet test services/assistant/tests/WoWiki.Assistant.Api.Tests --configuration Release --filter 'FullyQualifiedName~ScoresTheSelectedSetAgainstTheLiveAskEndpoint' --logger 'console;verbosity=detailed'
+Remove-Item Env:WOWIKI_ASSISTANT_EVAL_ORIGIN,Env:WOWIKI_ASSISTANT_EVAL_SPLIT
+```
+
+The December 12, 2026 live CPU run retrieved the required records for 12/12 answerable questions and scored 12/12 supported answers, 2/6 relevant clarifications, and 6/6 correct declines. All 20 emitted answer lines had citation support. There were zero invalid source links and zero HTTP errors. Median latency was 20.7 seconds and p95 was 33.6 seconds. The clarification gate failed. The Assistant declined two questions that needed a class or game version and returned class facts for two others that needed a field or a playstyle preference.
+
+The live Database chat test at 390 px displayed all three reply types and opened the exact cited Warrior record.
+
 ## Setup smoke results
 
 The December 1, 2026 local run used a fresh SQLite database. The gateway returned nine class records. Assistant readiness returned 200 with the configured generation model installed, 503 while Ollama was stopped and 200 after restart. The assistant liveness endpoint returned 200 during the outage. Chromium still rendered the Warrior record on the class page.

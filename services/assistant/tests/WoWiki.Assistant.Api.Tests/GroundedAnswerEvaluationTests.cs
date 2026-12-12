@@ -16,7 +16,7 @@ public sealed class GroundedAnswerEvaluationTests(ITestOutputHelper output)
     {
         using var client = CreateClient(EvaluationOrigin());
         var split = Environment.GetEnvironmentVariable("WOWIKI_ASSISTANT_EVAL_SPLIT") ?? "dev";
-        Assert.Contains(split, new[] { "dev", "held-out" });
+        Assert.Contains(split, new[] { "dev", "held-out", "uncertainty" });
         var runs = int.Parse(Environment.GetEnvironmentVariable("WOWIKI_ASSISTANT_EVAL_RUNS") ?? (split == "dev" ? "2" : "1"));
         var limit = int.Parse(Environment.GetEnvironmentVariable("WOWIKI_ASSISTANT_EVAL_LIMIT") ?? "3");
         Assert.InRange(runs, 1, 5);
@@ -53,6 +53,9 @@ public sealed class GroundedAnswerEvaluationTests(ITestOutputHelper output)
                     "ambiguous" => "needs_clarification",
                     _ => "insufficient_evidence",
                 };
+                var expectedClarifications = family.TryGetProperty("clarificationReasons", out var reasons)
+                    ? reasons.EnumerateArray().Select(reason => AssistantReply.Clarify(reason.GetString()!).Answer).ToArray()
+                    : [];
                 var expectedEvidence = family.GetProperty("evidence").EnumerateArray().Select(evidence =>
                 {
                     var value = evidence.GetProperty("value");
@@ -111,13 +114,14 @@ public sealed class GroundedAnswerEvaluationTests(ITestOutputHelper output)
                     supportedLines += supported;
                     emittedLines += answerLines.Length;
                     var expectedLines = expectedEvidence.Select(evidence => evidence.Id).Distinct().Count();
-                    var correctContent = expectedSources && requiredFacts && answerLines.Length == expectedLines && supported == answerLines.Length && links;
+                    var clarificationMatches = expectedClarifications.Length == 0 || expectedClarifications.Contains(reply.Answer);
+                    var correctContent = expectedSources && requiredFacts && answerLines.Length == expectedLines && supported == answerLines.Length && links && clarificationMatches;
                     correctAnswers += correctStatus && correctContent && expectedStatus == "answered" ? 1 : 0;
                     correctClarifications += correctStatus && correctContent && expectedStatus == "needs_clarification" ? 1 : 0;
                     correctAbstentions += correctStatus && correctContent && expectedStatus == "insufficient_evidence" ? 1 : 0;
                     if (!correctStatus || !correctContent)
                     {
-                        mismatches.Add($"Run {run} {id}: expected {expectedStatus}, got {reply.Status}, required facts={requiredFacts}, exact fields={expectedSources}, citation support={supported}/{answerLines.Length}, canonical links={links}");
+                        mismatches.Add($"Run {run} {id}: expected {expectedStatus}, got {reply.Status}, required facts={requiredFacts}, exact fields={expectedSources}, citation support={supported}/{answerLines.Length}, canonical links={links}, clarification fits={clarificationMatches}");
                     }
                 }
             }
@@ -125,10 +129,12 @@ public sealed class GroundedAnswerEvaluationTests(ITestOutputHelper output)
             Assert.Equal(24, latencies.Count);
             allLatencies.AddRange(latencies);
             output.WriteLine($"Run {run} summary: retrieval {retrievalCoverage}/12 | answers {correctAnswers}/12 | clarification {correctClarifications}/6 | abstention {correctAbstentions}/6 | status {correctOutcomes}/24 | citation support {supportedLines}/{emittedLines} | invalid links {invalidLinks} | HTTP errors {errors} | {Latency(latencies)}");
-            if (split == "held-out" && (retrievalCoverage < 11 || correctAnswers < 10 || correctClarifications < 5 || correctAbstentions < 6
-                || supportedLines != emittedLines || invalidLinks > 0 || errors > 0 || Percentile95(latencies) > 20_000))
+            var missedQualityThreshold = correctAnswers < 10 || correctClarifications < 5 || correctAbstentions < 6
+                || supportedLines != emittedLines || invalidLinks > 0 || errors > 0;
+            var missedReleaseThreshold = split == "held-out" && (retrievalCoverage < 11 || Percentile95(latencies) > 20_000);
+            if (split != "dev" && (missedQualityThreshold || missedReleaseThreshold))
             {
-                gateFailures.Add($"Run {run} missed a held-out acceptance threshold. See the summary and individual responses.");
+                gateFailures.Add($"Run {run} missed an acceptance threshold for {split}. See the summary and individual responses.");
             }
         }
 
