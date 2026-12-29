@@ -43,20 +43,18 @@ and service ownership.
 
 ## Run locally
 
-Use Windows, Node.js 24, the .NET 10 SDK, and Docker Desktop with Linux containers for the full environment. Install the root and application dependencies from their lockfiles once, then start WoWiki from the repository root:
+Use Windows, Node.js 24, and the .NET 10 SDK. Install the root and application dependencies from their lockfiles, then start WoWiki from the repository root.
 
 ```powershell
 npm ci
 npm ci --prefix backend
 npm ci --prefix frontend
-npm run start:all
+npm run start:core
 ```
 
-This starts NestJS and Vite with hot reload, Auth, PDF, the gateway, the .NET Assistant API, and local Ollama. It starts Docker Desktop on Windows if needed, downloads Qwen if the model is missing, and warms it up. The first run may take longer while the model downloads. Open [the Database page](http://localhost:8080/database) and use **WoWiki AI Assistant** after the terminal prints `WoWiki is ready`. Logs are labeled by service in the same terminal.
+The core launcher starts React, NestJS, Auth, PDF, and the gateway. Open `http://localhost:8080` after the terminal prints `WoWiki is ready`. Press Ctrl+C to stop the application services.
 
-Press Ctrl+C to stop the application services. The launcher also stops the Ollama container if it started that container, and preserves the model volume. A compatible Ollama instance that was already running is reused. The launcher tries the GPU overlay on machines with an NVIDIA GPU and falls back to CPU if the overlay cannot start. Set `WOWIKI_OLLAMA_DEVICE=cpu` to start the managed container in CPU mode.
-
-Run `npm run start:core` for the React, NestJS, Auth, PDF, and gateway services alone. Core WoWiki uses SQLite and can run without Docker or a model. Both startup commands preserve existing data. The [assistant guide](services/assistant/README.md) describes the supported questions and source navigation.
+For the optional Assistant, start Ollama separately with `qwen2.5:7b-instruct-q4_K_M` installed, then run `npm run start:all`. WoWiki warms the model before it reports readiness. Both launchers preserve existing SQLite data. [Assistant setup](services/assistant/README.md)
 
 Use `npm run start:backend` or `npm run start:frontend` from the root to run either
 application independently. `start:auth`, `start:pdf`, and `start:gateway` are also

@@ -1,0 +1,15 @@
+[
+  {
+    "name": "Ragefire Chasm",
+    "location": "Cleft of Shadow, Orgrimmar",
+    "levelRange": "13-18",
+    "playerLimit": 5,
+    "bosses": ["Oggleflint", "Taragaman the Hungerer", "Jergosh the Invoker", "Bazzalan"],
+    "description": "A volcanic dungeon reached through the Cleft of Shadow in Orgrimmar.",
+    "provenance": {
+      "edition": "classic-era",
+      "mapId": 389,
+      "sourceUrl": "https://www.wowhead.com/classic/guide/ragefire-chasm-dungeon-strategy-wow-classic"
+    }
+  }
+]

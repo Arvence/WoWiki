@@ -89,13 +89,12 @@ Both runs returned the same ranked source IDs for all 72 development rankings an
 
 **Decision.** Use lexical retrieval. The adoption rule required two additional fully covered development cases, retention of named records and at most one second of added warm latency. Both candidates fit the latency limit and retained named records, but neither improved development coverage and dense lost one case. The diagnostic exposes a real paraphrase miss, while the development set has already reached full coverage. Keep embeddings in this opt-in experiment.
 
-Run the experiment from the repository root after restoring the test project. Repeat the last two commands for another cold pass. The default assistant test suite skips the live comparison until the environment variable is set.
+Start Ollama locally and run the experiment from the repository root after restoring the test project. Repeat the last two commands for another cold pass. The default assistant test suite skips the live comparison until the environment variable is set.
 
 ```powershell
-docker compose -f services/assistant/compose.yaml up -d
-docker compose -f services/assistant/compose.yaml exec -T ollama ollama pull all-minilm:22m
+ollama pull all-minilm:22m
 $env:WOWIKI_RUN_OLLAMA_EXPERIMENT = '1'
-docker compose -f services/assistant/compose.yaml exec -T ollama ollama stop all-minilm:22m
+ollama stop all-minilm:22m
 dotnet test services/assistant/tests/WoWiki.Assistant.Api.Tests --configuration Release --no-restore --filter 'FullyQualifiedName~OllamaRetrievalComparisonTests' --logger 'console;verbosity=detailed'
 ```
 

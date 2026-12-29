@@ -1,41 +1,49 @@
 # WoWiki Assistant
 
-WoWiki Assistant is a local AI project for players browsing the WoWiki game database. The first release will help players look up and compare Classic classes. Questions, answers and the assistant interface will be in English. Answers will link to the supporting WoWiki records so players can verify the details. When the available records leave a question unanswered, the assistant will say what information is missing.
+WoWiki Assistant answers English questions about Classic Era classes, dungeons, quests, and item sources. Dungeon answers cover locations, listed level ranges, group sizes, and recorded bosses. Each answer links to the supporting record. For leveling, the Assistant asks for the player's level and faction when either is missing.
 
 ## How it works
 
 1. YARP routes a question from WoWiki to the optional .NET 10 assistant service.
 2. The assistant finds relevant records from WoWiki's public NestJS content API using names, structured fields and keyword matches.
-3. Ollama runs Qwen locally. Qwen selects fields from the retrieved records. The .NET service checks the selection against the original records and builds the English answer and source links.
+3. Ollama runs Qwen locally to select class or dungeon fields. The .NET service checks those selections against the original records. For supported quests, leveling, and loot lookups, the service filters the structured records and renders answers directly.
 
-The assistant API listens on `127.0.0.1:5300`. YARP exposes its readiness and question endpoints through WoWiki at `http://localhost:8080`. Open [the Database page](http://localhost:8080/database) and enter your question in **WoWiki AI Assistant**. The chat displays earlier turns while the page stays open. Each request is processed on its own. A citation opens the exact class record and moves focus to its heading. You can also open or reload a link such as `/database/classes?record=1` directly.
+The assistant API listens on `127.0.0.1:5300`. YARP exposes its readiness and question endpoints through WoWiki at `http://localhost:8080`. Open [the Database page](http://localhost:8080/database) and enter your question in **WoWiki AI Assistant**. The chat displays earlier turns while the page stays open. Each request is processed on its own. A citation opens the exact record and moves focus to its heading. You can also open or reload a link such as `/database/dungeons?record=1` directly.
 
 The [class corpus and evaluation](tests/fixtures/README.md) explains how the public records were captured and how to run the offline keyword-search baseline. The [embedding comparison](tests/fixtures/README.md#compare-embedding-and-hybrid-retrieval) explains why keyword search is the selected retrieval method.
 
+### Import Classic Era dungeon records
+
+The [starter catalog](../../backend/Data/catalog/classic-era-dungeons.json) adds Ragefire Chasm to the existing sample dungeon collection. Its record includes the Classic Era map ID and a source URL. Run this from the repository root to add it to the active backend SQLite database, or set `BACKEND_DATABASE_PATH` to verify the import against a separate database.
+
+```powershell
+npm --prefix backend run db:import-dungeons -- Data/catalog/classic-era-dungeons.json
+```
+
+The importer validates the whole catalog before opening SQLite. It adds missing records by ID and name, so rerunning it preserves existing records and local edits. The Assistant reads the public dungeon API after import. Dungeon records contain reference level ranges and listed bosses. Item records supply the available loot information.
+
+### Classic Era quests and loot
+
+The starter catalog has quests near level 35 for both factions in Stranglethorn Vale and Desolace, plus a Deadmines reward quest. The three item examples cover a quest reward, a boss drop, and a crafting recipe. The database links to the Classic Era references used to check those records. Fresh databases seed the catalog automatically. Add it to an existing database with this command from the repository root.
+
+```powershell
+npm.cmd --prefix backend run db:import-adventure
+```
+
+Try “Where should I quest at level 35 as Horde?”, “Which quest gives Staff of Westfall?”, “Who drops Cruel Barb?”, or “How do I craft Heavy Bronze Mace?” Leveling answers suggest available quest records within one quest level of the character's current level and display known prerequisites. Loot and quest coverage is limited to the recorded examples. The Assistant declines requests for unsupported details such as drop rates and routes through an uncovered zone.
+
+The historical class-only evaluation treated level 35 activities as out of scope. The development fixture now uses a spell training price question in that slot. Follow-up behavior for leveling is covered by the quest and loot browser test.
+
 ## Start locally
 
-Run `npm run start:all` from the repository root. It starts WoWiki and the assistant, installs the Qwen model if it is missing from the managed Ollama container, and warms the model before printing the ready message. Then open [the Database page](http://localhost:8080/database) and use **WoWiki AI Assistant**.
-
-To start the services separately, run `npm run start:core` from the repository root. In another terminal, start Ollama and the Assistant API from `services/assistant`:
+Start Ollama at `http://127.0.0.1:11434` and install the generation model. Run these commands from the repository root with the Node dependencies installed.
 
 ```powershell
-docker info --format '{{.OSType}}'
-docker compose config --quiet
-docker compose up -d
-docker compose exec -T ollama ollama pull qwen2.5:7b-instruct-q4_K_M
-docker compose exec -T ollama ollama list
-dotnet run --project src/WoWiki.Assistant.Api
+ollama pull qwen2.5:7b-instruct-q4_K_M
+npm run start:all
 ```
 
-Docker Desktop must be running with the Linux engine selected. The first download includes the Ollama image and the Qwen model. The Compose service runs on CPU by default, publishes port 11434 on IPv4 loopback and stores the weights in the `ollama-models` volume.
-
-The initial setup used Ollama `0.40.14` with image digest `sha256:ebaef4f4c5d93660e1f25f8ad085a112f51ccfb0e8458073e71793959dba91c9`.
-
-On Docker Desktop for Windows with the WSL2 backend and a supported NVIDIA GPU, start the same service with the GPU overlay. Keep the base Compose command for CPU mode.
-
-```powershell
-docker compose -f compose.yaml -f compose.gpu.yaml up -d
-```
+The launcher warms the model before printing the ready message. Open the Database page and use **WoWiki AI Assistant**. To start the app without the Assistant service, run `npm run start:core`. [Database page](http://localhost:8080/database)
 
 The appsettings defaults point at the standard local ports. Override them when running an isolated instance. Set `Assistant__ContentBaseUrl` or `Assistant__OllamaBaseUrl` to an HTTP(S) origin and `Assistant__GenerationModel` to the installed generation tag.
 
@@ -60,7 +68,7 @@ $chat = @{
 
 `/health` confirms the API process is running. The gateway readiness endpoint returns 200 when the content database is healthy and the generation tag is installed. It returns 503 when either check fails within the two-second probe budget. Readiness only reads the model inventory. The chat call exercises inference and may load weights on the first request.
 
-Run `docker compose exec -T ollama ollama ps` immediately after inference to see CPU/GPU placement. After checking the service, stop Ollama with `docker compose stop ollama`. Readiness should return 503 while `/health` and `http://localhost:8080/database/classes` still work. Use `docker compose start ollama` to recover and repeat the readiness check. Run `docker compose down` after the session to keep the downloaded weights in the named volume.
+Run `ollama ps` immediately after inference to see CPU and GPU placement. To test an outage, stop the Ollama process. Readiness should return 503 while `/health` and `http://localhost:8080/database/classes` still work. Restart Ollama and repeat the readiness check.
 
 Run the isolated .NET API tests with `dotnet test tests/WoWiki.Assistant.Api.Tests`. The gateway tests are in `../gateway/tests/WoWiki.Gateway.Tests`.
 
@@ -124,7 +132,7 @@ The public answers and citations were identical across both runs. The largest de
 
 ### Release candidate evaluation
 
-The release evaluation used a fresh starter SQLite database behind real NestJS and YARP. It used Ollama `0.40.14` on an RTX 4060 with 8 GiB VRAM and an Intel Core i5-12400F. Qwen occupied about 4.8 GB in Ollama with a 4,096-token context, 256 output tokens, and temperature 0. The default Compose setup also supports CPU inference. The development CPU measurements above show substantially longer response times on this machine.
+The release evaluation used a fresh starter SQLite database behind real NestJS and YARP. It used Ollama `0.40.14` on an RTX 4060 with 8 GiB VRAM and an Intel Core i5-12400F. Qwen occupied about 4.8 GB in Ollama with a 4,096-token context, 256 output tokens, and temperature 0. The development CPU measurements above show substantially longer response times on this machine.
 
 Before running the held-out set, the development workload was run three times with three retrieved records and once with two. The two-record version changed only the `ResultLimit` constant in a temporary copy of the Assistant API. Both versions covered 12/12 answerable questions, returned 12/12 correct answers, and supported every citation. The baseline p50/p95 was **1,145/1,801 ms** over 72 requests. The alternative was **1,191/1,762 ms** over 24 requests. The alternative did not meet the pre-set 10% p50 improvement threshold, so the candidate retained three records. The baseline public answers and citations were identical across all three passes.
 
@@ -175,7 +183,7 @@ All seven core browser journeys passed. The assistant passed the two fixture-bac
 
 #### Reproduce the evaluation
 
-For browser verification, the `real` mode creates a fresh seeded database and checks a sourced answer, an unsupported question, and direct navigation to all nine class records. To repeat outage and recovery, stop the local Ollama container, run `model-offline`, restart the container, and run `real` again. The `offline` mode verifies the site with the .NET assistant stopped.
+For browser verification, the `real` mode creates a fresh seeded database and checks a sourced answer, an unsupported question, and direct navigation to all nine class records. To repeat outage and recovery, stop the local Ollama process, run `model-offline`, restart the process, and run `real` again. The `offline` mode verifies the site with the .NET assistant stopped.
 
 For HTTP scoring, start the backend and gateway on the usual ports with a new `BACKEND_DATABASE_PATH` pointing to a disposable SQLite file. Start the .NET assistant and the pinned Ollama model separately as described above. The scorer first compares the public live classes with the frozen corpus. Run the cold test immediately after restarting Ollama, followed by the development and held-out runs.
 

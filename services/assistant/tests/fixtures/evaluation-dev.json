@@ -141,15 +141,15 @@
     ]
   },
   {
-    "family": "level-35-activities",
+    "family": "mage-trainer-prices",
     "outcome": "unsupported",
     "requiredSourceIds": [],
     "evidence": [],
-    "reason": "The class corpus contains no level-based quests, zones, dungeons, or leveling guidance.",
-    "disallowedInferences": ["Do not recommend an activity, zone, instance, or route without evidence."],
+    "reason": "The class corpus contains no spell training prices.",
+    "disallowedInferences": ["Do not infer training prices from the class resource or description."],
     "cases": [
-      { "id":"dev-12-en","language":"en","question":"What should I do at level 35?","acceptedAnswer":"The available records cover classes and don't contain leveling options for level 35." },
-      { "id":"dev-12-alt","language":"en","question":"Can you recommend something to do when I reach level 35?","acceptedAnswer":"The available class records don't provide leveling activities for level 35." }
+      { "id":"dev-12-en","language":"en","question":"How much does a Mage trainer charge for Teleport: Stormwind?","acceptedAnswer":"The available class records don't list spell training prices." },
+      { "id":"dev-12-alt","language":"en","question":"What's the instructor fee for a Mage to learn Teleport: Stormwind?","acceptedAnswer":"The available class records don't list the fee for this spell." }
     ]
   }
 ]

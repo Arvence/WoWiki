@@ -6,6 +6,8 @@
     "build": "tsc -p tsconfig.build.json",
     "db:clear": "npm run build --silent && node dist/common/database/database.cli.js clear",
     "db:demo": "npm run build --silent && node dist/common/database/database.cli.js demo",
+    "db:import-dungeons": "npm run build --silent && node dist/common/database/database.cli.js import-dungeons",
+    "db:import-adventure": "npm run build --silent && node dist/common/database/database.cli.js import-adventure",
     "start": "npm run build && node dist/main.js",
     "dev": "ts-node-dev --respawn --transpile-only src/main.ts",
     "lint": "eslint \"src/**/*.ts\"",

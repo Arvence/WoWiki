@@ -1,8 +1,13 @@
-import { copyFileSync, existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
+import { DatabaseService } from './database.service'
 import { verifyDemoDatabase } from './demo-database.verifier'
+import { parseDungeonCatalog } from '../../modules/game-data/dungeons/dungeon-catalog'
+import { DungeonsService } from '../../modules/game-data/dungeons/dungeons.service'
+import { ItemsService } from '../../modules/game-data/items/items.service'
+import { QuestsService } from '../../modules/game-data/quests/quests.module'
 
-type DatabaseCommand = 'clear' | 'demo'
+type DatabaseCommand = 'clear' | 'demo' | 'import-dungeons' | 'import-adventure'
 
 const backendRoot = resolve(__dirname, '../../..')
 const demoDatabasePath = resolveDemoDatabasePath()
@@ -17,8 +22,41 @@ function main(): void {
     case 'demo':
       installDemoDatabase()
       return
+    case 'import-dungeons':
+      importDungeons(process.argv[3])
+      return
+    case 'import-adventure':
+      importAdventure()
+      return
     default:
-      throw new Error('Expected a database command: clear or demo')
+      throw new Error('Expected a database command: clear, demo, import-dungeons, or import-adventure')
+  }
+}
+
+function importAdventure(): void {
+  ensureDemoTemplateIsProtected(resolveActiveDatabasePath())
+  const database = new DatabaseService()
+  try {
+    const quests = new QuestsService(database)
+    const items = new ItemsService(database)
+    quests.importMissing()
+    items.importClassicMissing()
+    console.log('Classic Era adventure catalog import complete.')
+  } finally {
+    database.close()
+  }
+}
+
+function importDungeons(path: string | undefined): void {
+  if (!path) throw new Error('Provide the path to a Classic Era dungeon catalog JSON file.')
+  ensureDemoTemplateIsProtected(resolveActiveDatabasePath())
+  const records = parseDungeonCatalog(JSON.parse(readFileSync(path, 'utf8')))
+  const database = new DatabaseService()
+  try {
+    const added = new DungeonsService(database).importMissing(records)
+    console.log(`Imported ${added} Classic Era dungeon record(s). Skipped ${records.length - added} existing record(s).`)
+  } finally {
+    database.close()
   }
 }
 

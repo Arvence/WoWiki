@@ -1,6 +1,6 @@
 namespace WoWiki.Assistant.Api.Retrieval;
 
-internal sealed record SearchDocument(string SourceId, string Title, IReadOnlyList<SearchField> Fields)
+internal sealed record SearchDocument(string SourceId, string Title, IReadOnlyList<SearchField> Fields, string? TitleAlias = null)
 {
     internal string ToLabeledText() => string.Join('\n', Fields
         .Select(field => $"{field.Name}: {field.Text}")

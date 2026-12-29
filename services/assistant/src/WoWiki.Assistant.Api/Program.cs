@@ -19,7 +19,7 @@ builder.Services.AddHttpClient(AssistantHttpClients.Content, (services, client) 
     client.Timeout = TimeSpan.FromSeconds(3);
 })
     .ConfigurePrimaryHttpMessageHandler(CreateDownstreamHandler)
-    .AddTypedClient<ClassContentClient>();
+    .AddTypedClient<GameContentClient>();
 builder.Services.AddHttpClient(AssistantHttpClients.Ollama, (services, client) =>
 {
     client.BaseAddress = new Uri(services.GetRequiredService<IOptions<AssistantOptions>>().Value.OllamaBaseUrl);
@@ -31,6 +31,7 @@ builder.Services.AddHttpClient(AssistantHttpClients.Ollama, (services, client) =
 builder.Services.AddSingleton<AssistantReadiness>();
 builder.Services.AddSingleton(_ => new SemaphoreSlim(1, 1));
 builder.Services.AddScoped<GroundedAnswerService>();
+builder.Services.AddScoped<AdventureAnswerService>();
 
 var app = builder.Build();
 

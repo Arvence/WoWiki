@@ -6,4 +6,5 @@ export class Dungeon {
   playerLimit!: number
   bosses!: string[]
   description!: string
+  provenance?: { edition: 'classic-era'; mapId: number; sourceUrl: string }
 }

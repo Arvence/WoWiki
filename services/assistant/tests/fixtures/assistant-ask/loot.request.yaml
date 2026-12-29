@@ -1,0 +1,21 @@
+$kind: http-request
+name: Find a quest reward and its source record
+method: POST
+url: '{{assistantOrigin}}/api/assistant/ask'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    { "question": "Which quest gives Staff of Westfall?" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("Reward lookup cites the item and the quest that awards it", () => {
+        pm.response.to.have.status(200);
+        const body = pm.response.json();
+        pm.expect(body.status).to.equal("answered");
+        pm.expect(body.answer).to.include("The Defias Brotherhood");
+        pm.expect(body.sources.map(source => source.id)).to.deep.equal(["items:classic-era-item-2042", "quests:classic-era-quest-166"]);
+      });

@@ -4,11 +4,17 @@ import AppFooter from '../components/layout/AppFooter'
 import AppHeader from '../components/layout/AppHeader'
 import { fetchDatabaseCollection } from '../features/database/api/databaseService'
 import { databaseCollections as categories, getDatabaseCollection, isDatabaseCategory } from '../features/database/database.config'
-import type { DatabaseCategory as Category, DatabaseRecord, Dungeon, GameClass, Item, Raid } from '../features/database/types/database'
+import type { DatabaseCategory as Category, DatabaseRecord, Dungeon, GameClass, Item, Quest, Raid } from '../features/database/types/database'
 import type { Character } from '../features/characters/types/character'
 const qualityColor: Record<Item['quality'], string> = { poor: 'text-muted', common: 'text-text', uncommon: 'text-success', rare: 'text-info', epic: 'text-purple-400', legendary: 'text-orange-400' }
 
 const noRecords: DatabaseRecord[] = []
+const linkedCollections = { classes: 'Class', dungeons: 'Dungeon', quests: 'Quest', items: 'Item' } as const
+type LinkedCollection = keyof typeof linkedCollections
+
+function canLinkRecord(collection: Category | null): collection is LinkedCollection {
+  return collection !== null && Object.hasOwn(linkedCollections, collection)
+}
 
 export default function DatabaseCollectionPage(): JSX.Element {
   const { collection } = useParams<{ collection: string }>()
@@ -22,8 +28,9 @@ export default function DatabaseCollectionPage(): JSX.Element {
   const loading = !currentData
   const error = currentData?.error
   const selectedHeading = useRef<HTMLHeadingElement>(null)
-  const selection = active === 'classes' ? searchParams.get('record') : null
-  const selectedRecord = selection === null ? undefined : (records.find((record) => record.id === selection) as GameClass | undefined)
+  const linkedCollection = canLinkRecord(active) ? active : null
+  const selection = linkedCollection ? searchParams.get('record') : null
+  const selectedRecord = selection === null ? undefined : records.find((record) => record.id === selection)
 
   useEffect(() => {
     if (!active) return
@@ -52,8 +59,8 @@ export default function DatabaseCollectionPage(): JSX.Element {
   const filteredRecords = useMemo(() => {
     if (!activeCollection.searchable || !query.trim()) return records
     const needle = query.trim().toLowerCase()
-    return records.filter((entry) => JSON.stringify(entry).toLowerCase().includes(needle))
-  }, [activeCollection.searchable, query, records])
+    return records.filter((entry) => entry === selectedRecord || JSON.stringify(entry).toLowerCase().includes(needle))
+  }, [activeCollection.searchable, query, records, selectedRecord])
 
   if (!active) return <Navigate to="/database/characters" replace />
 
@@ -83,14 +90,14 @@ export default function DatabaseCollectionPage(): JSX.Element {
           <div className="min-h-[28rem]">
             {loading && <div className="divide-y divide-border/40">{[1, 2, 3, 4, 5].map((item) => <div key={item} className="h-20 animate-pulse bg-background/15" />)}</div>}
             {error && <p className="m-4 rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-danger">{error}</p>}
-            {!loading && !error && selection !== null && !selectedRecord && <div className="border-b border-border px-4 py-4 sm:px-6">
-              <h3 ref={selectedHeading} tabIndex={-1} className="scroll-mt-28 text-sm font-bold text-text">Class record unavailable</h3>
+            {!loading && !error && linkedCollection && selection !== null && !selectedRecord && <div className="border-b border-border px-4 py-4 sm:px-6">
+              <h3 ref={selectedHeading} tabIndex={-1} className="scroll-mt-28 text-sm font-bold text-text">{linkedCollections[linkedCollection]} record unavailable</h3>
               <p className="mt-1 text-sm text-muted">This record may have been removed.</p>
-              <BrowseClasses />
+              <BrowseCollection collection={linkedCollection} />
             </div>}
             {!loading && !error && filteredRecords.length === 0 && <div className="py-24 text-center"><p className="font-bold text-text">No matching records</p><p className="mt-1 text-sm text-muted">Adjust your filter and try again.</p></div>}
-            {!loading && !error && filteredRecords.length > 0 && <div className="divide-y divide-border/45">{filteredRecords.map((record) => record === selectedRecord
-              ? <SelectedClassRow key={record.id} record={selectedRecord} headingRef={selectedHeading} />
+            {!loading && !error && filteredRecords.length > 0 && <div className="divide-y divide-border/45">{filteredRecords.map((record) => record === selectedRecord && linkedCollection
+              ? <SelectedRecordRow key={record.id} record={record as GameClass | Dungeon | Item | Quest} collection={linkedCollection} headingRef={selectedHeading} />
               : <RecordRow key={record.id} category={active} record={record} />)}</div>}
           </div>
         </section>
@@ -100,28 +107,62 @@ export default function DatabaseCollectionPage(): JSX.Element {
   )
 }
 
-function SelectedClassRow({ record, headingRef }: { record: GameClass; headingRef: Ref<HTMLHeadingElement> }) {
-  return <article aria-current="true" aria-labelledby="selected-class" className="border-l-2 border-l-primary bg-primary/[0.07] px-4 py-4 sm:px-6">
-    <h3 ref={headingRef} id="selected-class" tabIndex={-1} className="scroll-mt-28 break-words text-base font-bold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">{record.name}</h3>
+function SelectedRecordRow({ record, collection, headingRef }: { record: GameClass | Dungeon | Item | Quest; collection: LinkedCollection; headingRef: Ref<HTMLHeadingElement> }) {
+  const { fields, description, descriptionLabel } = getRecordDetails(record)
+  return <article aria-current="true" aria-labelledby="selected-record" className="border-l-2 border-l-primary bg-primary/[0.07] px-4 py-4 sm:px-6">
+    <h3 ref={headingRef} id="selected-record" tabIndex={-1} className="scroll-mt-28 break-words text-base font-bold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">{record.name}</h3>
     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-      <div className="min-w-0 break-words"><dt className="text-muted">Resource</dt><dd className="font-semibold text-text">{record.resource}</dd></div>
-      <div className="min-w-0 break-words"><dt className="text-muted">Armor</dt><dd className="font-semibold text-text">{record.armor}</dd></div>
-      <div className="min-w-0 break-words"><dt className="text-muted">Roles</dt><dd className="font-semibold capitalize text-text">{record.roles.join(', ')}</dd></div>
-      <div className="col-span-full min-w-0 break-words"><dt className="text-muted">Description</dt><dd className="mt-1 whitespace-pre-wrap leading-6 text-text">{record.description}</dd></div>
+      {fields.map(([label, value]) => <div key={label} className="min-w-0 break-words"><dt className="text-muted">{label}</dt><dd className={`font-semibold text-text ${label === 'Roles' ? 'capitalize' : ''}`}>{value}</dd></div>)}
+      <div className="col-span-full min-w-0 break-words"><dt className="text-muted">{descriptionLabel}</dt><dd className="mt-1 whitespace-pre-wrap leading-6 text-text">{description}</dd></div>
     </dl>
-    <BrowseClasses />
+    <div className="flex flex-wrap gap-x-4">
+      <BrowseCollection collection={collection} />
+      {'provenance' in record && record.provenance?.sourceUrl.startsWith('https://') && <a href={record.provenance.sourceUrl} className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4">Classic Era reference</a>}
+    </div>
   </article>
 }
 
-function BrowseClasses() {
-  return <Link to="/database/classes" className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4">Browse all classes</Link>
+function BrowseCollection({ collection }: { collection: LinkedCollection }) {
+  return <Link to={`/database/${collection}`} className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4">Browse all {collection}</Link>
+}
+
+function getRecordDetails(record: GameClass | Dungeon | Item | Quest): { fields: [string, ReactNode][]; description: string; descriptionLabel: string } {
+  const descriptionLabel = 'Description'
+  if ('objective' in record) {
+    const fields: [string, ReactNode][] = [['Zone', record.zone], ['Faction', record.faction === 'Both' ? 'Alliance and Horde' : record.faction],
+      ['Quest level', record.level], ['Available from level', record.requiredLevel], ['Quest giver', record.giver]]
+    if (record.prerequisite) fields.push(['Prerequisite', record.prerequisite])
+    if (record.rewardOptions.length > 0) fields.push(['Item reward options', <ul>{record.rewardOptions.map((reward) => <li key={reward.name}>
+      {reward.itemId ? <Link className="text-primary underline" to={`/database/items?record=${encodeURIComponent(reward.itemId)}`}>{reward.name}</Link> : reward.name}
+    </li>)}</ul>])
+    return { fields, description: record.objective, descriptionLabel: 'Objective' }
+  }
+  if ('itemLevel' in record) {
+    const acquisition = record.acquisition
+    const source = acquisition?.kind === 'quest-reward'
+      ? <Link className="text-primary underline" to={`/database/quests?record=${encodeURIComponent(acquisition.questId)}`}>{record.source}</Link>
+      : record.source
+    const fields: [string, ReactNode][] = [['Type', record.type], ['Item level', record.itemLevel],
+      ['Required level', record.requiredLevel || 'None listed'], ['Source', source]]
+    if (acquisition?.kind === 'crafting') fields.push(['Materials', acquisition.materials.map(({ quantity, name }) => `${quantity} × ${name}`).join(', ')])
+    return { fields, description: record.description, descriptionLabel }
+  }
+  const fields: [string, ReactNode][] = 'levelRange' in record
+    ? [['Location', record.location], ['Listed level range', record.levelRange], ['Group size', `Up to ${record.playerLimit} players`], ['Listed bosses', record.bosses.join(', ')]]
+    : [['Resource', record.resource], ['Armor', record.armor], ['Roles', record.roles.join(', ')]]
+  return { fields, description: record.description, descriptionLabel }
 }
 
 function RecordRow({ category, record }: { category: Category; record: DatabaseRecord }) {
   if (category === 'characters') return <CharacterRow record={record as Character} />
   if (category === 'classes') return <ClassRow record={record as GameClass} />
   if (category === 'items') return <ItemRow record={record as Item} />
+  if (category === 'quests') return <QuestRow record={record as Quest} />
   return <InstanceRow record={record as Dungeon | Raid} raid={category === 'raids'} />
+}
+
+function QuestRow({ record }: { record: Quest }) {
+  return <Row code="QT" title={record.name} subtitle={record.zone} description={record.objective} meta={<><Pill>Lvl {record.level}</Pill><Pill>{record.faction}</Pill><Link className="font-semibold text-primary underline" to={`/database/quests?record=${encodeURIComponent(record.id)}`}>Details<span className="sr-only"> for {record.name}</span></Link></>} />
 }
 
 function Row({ code, title, subtitle, description, meta, titleClass = 'text-text' }: { code: string; title: string; subtitle: string; description: string; meta: ReactNode; titleClass?: string }) {
@@ -142,7 +183,7 @@ function InstanceRow({ record, raid }: { record: Dungeon | Raid; raid: boolean }
 }
 
 function ItemRow({ record }: { record: Item }) {
-  return <Row code="IT" title={record.name} titleClass={qualityColor[record.quality]} subtitle={`${record.type} · ${record.quality}`} description={record.description} meta={<><Pill>iLvl {record.itemLevel}</Pill><span className="max-w-40 truncate text-primary">{record.source}</span></>} />
+  return <Row code="IT" title={record.name} titleClass={qualityColor[record.quality]} subtitle={`${record.type} · ${record.quality}`} description={record.description} meta={<><Pill>iLvl {record.itemLevel}</Pill><span className="max-w-40 truncate text-primary">{record.source}</span><Link className="font-semibold text-primary underline" to={`/database/items?record=${encodeURIComponent(record.id)}`}>Details<span className="sr-only"> for {record.name}</span></Link></>} />
 }
 
 function Pill({ children }: { children: ReactNode }) {
