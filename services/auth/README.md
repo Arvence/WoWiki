@@ -14,6 +14,22 @@ dotnet run --project src/WoWiki.Auth.Api
 
 The API listens at `http://localhost:5100`. On first startup, EF Core applies migrations, creates `Data/wowiki-auth.db`, and seeds the `user`, `moderator`, and `admin` roles.
 
+### Starter accounts
+
+On a fresh Development database, you can create `admin@wowiki.local` (admin) and `user@wowiki.local` (regular user). From the repository root, set two different passwords using the masked prompts below, then start WoWiki.
+
+```powershell
+try {
+    $env:Auth__StarterAdminPassword = [pscredential]::new('admin', (Read-Host 'Starter admin password' -AsSecureString)).GetNetworkCredential().Password
+    $env:Auth__StarterUserPassword = [pscredential]::new('user', (Read-Host 'Starter user password' -AsSecureString)).GetNetworkCredential().Password
+    npm run start:core
+} finally {
+    Remove-Item Env:Auth__StarterAdminPassword, Env:Auth__StarterUserPassword -ErrorAction SilentlyContinue
+}
+```
+
+Each password must meet the regular sign-in policy for new accounts. Both accounts are created together. A database with existing users is skipped, and the passwords can be omitted on later starts. Other environments skip starter account creation.
+
 ## Endpoints
 
 | Method | Path | Authentication | Purpose |

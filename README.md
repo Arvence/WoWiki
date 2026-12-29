@@ -54,6 +54,8 @@ npm run start:core
 
 The core launcher starts React, NestJS, Auth, PDF, and the gateway. Open `http://localhost:8080` after the terminal prints `WoWiki is ready`. Press Ctrl+C to stop the application services.
 
+For a fresh local setup, you can [seed an admin and a regular user](services/auth/README.md#starter-accounts) with passwords you choose.
+
 For the optional Assistant, start Ollama separately with `qwen2.5:7b-instruct-q4_K_M` installed, then run `npm run start:all`. WoWiki warms the model before it reports readiness. Both launchers preserve existing SQLite data. [Assistant setup](services/assistant/README.md)
 
 Use `npm run start:backend` or `npm run start:frontend` from the root to run either
