@@ -10,4 +10,8 @@ export class DungeonsService extends PersistentCrudService<Dungeon, CreateDungeo
   constructor(database: DatabaseService) {
     super(database, 'dungeons', DUNGEONS, 'Dungeon')
   }
+
+  importMissing(records: readonly Dungeon[]): number {
+    return this.repository.insertMissing(records, (record) => record.name.trim().toLowerCase().replace(/^the /, ''))
+  }
 }

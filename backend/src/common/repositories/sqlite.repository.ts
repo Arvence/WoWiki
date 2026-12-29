@@ -75,6 +75,29 @@ export class SqliteRepository<T extends EntityWithId> {
     })
   }
 
+  insertMissing(entities: readonly T[], identity: (entity: T) => string): number {
+    return this.database.transaction(() => {
+      const existing = new Set(this.findAll().map(identity))
+      const { nextSequence } = this.getCollectionState()
+      const insert = this.database.connection.prepare(`
+        INSERT INTO entities(collection, id, sequence, data)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(collection, id) DO NOTHING
+      `)
+      let inserted = 0
+      for (const entity of entities) {
+        const key = identity(entity)
+        if (existing.has(key)) continue
+        if (insert.run(this.collection, entity.id, nextSequence + inserted, JSON.stringify(entity)).changes === 0) continue
+        existing.add(key)
+        inserted++
+      }
+      this.database.connection.prepare('UPDATE collections SET next_sequence = ? WHERE name = ?')
+        .run(nextSequence + inserted, this.collection)
+      return inserted
+    })
+  }
+
   update(id: string, input: Partial<Omit<T, 'id'>>): T {
     const current = this.findOne(id)
     const entity = {

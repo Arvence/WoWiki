@@ -33,3 +33,43 @@ test('demo data can be installed and the active database can be cleared', () => 
     rmSync(temporaryDirectory, { recursive: true, force: true })
   }
 })
+
+test('dungeon catalog import is repeatable and preserves local records', () => {
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), 'wowiki-dungeon-import-'))
+  const databasePath = join(temporaryDirectory, 'active.db')
+  const environment = { ...process.env, BACKEND_DATABASE_PATH: databasePath }
+  const runImport = (path) => execFileSync(process.execPath, ['dist/common/database/database.cli.js', 'import-dungeons', path], {
+    cwd: backendRoot,
+    env: environment,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+
+  try {
+    const invalidPath = join(temporaryDirectory, 'wrong-edition.json')
+    writeFileSync(invalidPath, JSON.stringify([{ provenance: { edition: 'retail' } }]))
+    assert.throws(() => runImport(invalidPath), /Invalid Classic Era dungeon/)
+    assert.equal(existsSync(databasePath), false)
+
+    const catalogPath = 'Data/catalog/classic-era-dungeons.json'
+    assert.match(runImport(catalogPath), /Imported 1 Classic Era dungeon/)
+    const database = new DatabaseSync(databasePath)
+    try {
+      const getDungeon = database.prepare("SELECT data FROM entities WHERE collection = 'dungeons' AND id = ?")
+      const id = 'classic-era-map-389'
+      const record = JSON.parse(getDungeon.get(id).data)
+      assert.equal(record.provenance.edition, 'classic-era')
+      assert.equal(record.provenance.mapId, 389)
+      database.prepare("UPDATE entities SET data = ? WHERE collection = 'dungeons' AND id = ?")
+        .run(JSON.stringify({ ...record, description: 'Edited in WoWiki' }), id)
+
+      assert.match(runImport(catalogPath), /Imported 0 Classic Era dungeon/)
+      assert.equal(JSON.parse(getDungeon.get(id).data).description, 'Edited in WoWiki')
+      assert.equal(JSON.parse(getDungeon.get('1').data).name, 'The Deadmines')
+    } finally {
+      database.close()
+    }
+  } finally {
+    rmSync(temporaryDirectory, { recursive: true, force: true })
+  }
+})
