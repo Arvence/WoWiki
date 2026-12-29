@@ -1,0 +1,22 @@
+$kind: http-request
+name: Find Classic Era leveling quests by faction
+method: POST
+url: '{{assistantOrigin}}/api/assistant/ask'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |
+    { "question": "Where should I quest at level 35 as Horde?" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("Leveling options cite the Horde quest and exclude Alliance quests", () => {
+        pm.response.to.have.status(200);
+        const body = pm.response.json();
+        pm.expect(body.status).to.equal("answered");
+        pm.expect(body.answer).to.include("Hunt for Yenniku");
+        pm.expect(body.answer).not.to.include("Bookie Herod");
+        pm.expect(body.sources.map(source => source.href)).to.include("/database/quests?record=classic-era-quest-581");
+      });

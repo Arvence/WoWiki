@@ -22,7 +22,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       const chat = page.getByRole('region', { name: 'WoWiki AI Assistant' })
       const examples = chat.getByRole('list', { name: 'Example questions' })
       const entries = collections.locator('section')
-      await expect(entries).toHaveCount(5)
+      await expect(entries).toHaveCount(6)
       await expect(chat.getByLabel('Your question')).toBeVisible()
       await expect(examples).toBeVisible()
       const navBox = (await collections.boundingBox())!
@@ -95,6 +95,69 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     })
   })
 }
+
+test('answers dungeon questions and opens the cited dungeon record', async ({ page }) => {
+  test.skip(mode !== 'fixture' && mode !== 'real', 'This journey needs an available assistant and model.')
+  test.setTimeout(100_000)
+  await page.goto('/database')
+  const clarification = await ask(page, 'What level is this dungeon?')
+  expect(clarification).toMatchObject({ status: 'needs_clarification', sources: [] })
+  const insufficient = await ask(page, 'What is the minimum level for Deadmines?')
+  expect(insufficient).toMatchObject({ status: 'insufficient_evidence', sources: [] })
+  const answered = await ask(page, 'What level is Deadmines, and which bosses are there?')
+  expect(answered).toMatchObject({ status: 'answered', sources: [{ id: 'dungeons:1', href: '/database/dungeons?record=1' }] })
+  expect(answered.answer).toContain('18-23')
+  expect(answered.answer).toContain('Edwin VanCleef')
+  await page.getByRole('link', { name: /The Deadmines/ }).click()
+  await expect(page).toHaveURL(/\/database\/dungeons\?record=1$/)
+  const record = page.getByRole('article', { name: 'The Deadmines' })
+  await expect(record.getByRole('heading', { name: 'The Deadmines' })).toBeFocused()
+  await expect(record.getByText(/Edwin VanCleef/)).toBeVisible()
+})
+
+test('answers leveling and item questions from the Classic Era catalog', async ({ page }) => {
+  test.skip(mode !== 'fixture' && mode !== 'real', 'This journey needs the Assistant stack.')
+  test.setTimeout(60_000)
+  await page.goto('/database')
+
+  const missing = await ask(page, 'What should I do at level 35?')
+  expect(missing).toMatchObject({ status: 'needs_clarification', sources: [] })
+  expect(missing.answer).toContain('Alliance or Horde')
+
+  const horde = await ask(page, 'Where should I quest at level 35 as Horde?')
+  expect(horde.status).toBe('answered')
+  expect(horde.answer).toContain('Desolace')
+  expect(horde.answer).toContain('Hunt for Yenniku')
+  expect(horde.answer).not.toContain('Bookie Herod')
+  await page.getByRole('link', { name: /Hunt for Yenniku/ }).click()
+  const quest = page.getByRole('article', { name: 'Hunt for Yenniku' })
+  await expect(quest.getByRole('heading')).toBeFocused()
+  await expect(quest.getByText('Nimboya', { exact: true })).toBeVisible()
+
+  await page.goto('/database')
+  const alliance = await ask(page, 'Where should I quest at level 35 as Alliance?')
+  expect(alliance.answer).toContain('Bookie Herod')
+  expect(alliance.answer).not.toContain('Hunt for Yenniku')
+  const unknown = await ask(page, 'Where should I quest at level 60 as Horde?')
+  expect(unknown).toMatchObject({ status: 'insufficient_evidence', sources: [] })
+
+  const reward = await ask(page, 'Which quest gives Staff of Westfall?')
+  expect(reward.sources.map((source: { id: string }) => source.id)).toEqual(['items:classic-era-item-2042', 'quests:classic-era-quest-166'])
+  await page.getByRole('link', { name: /The Defias Brotherhood/ }).click()
+  await page.getByRole('article', { name: 'The Defias Brotherhood' }).getByRole('link', { name: 'Staff of Westfall' }).click()
+  await expect(page.getByRole('article', { name: 'Staff of Westfall' }).getByRole('heading')).toBeFocused()
+
+  await page.goto('/database')
+  const drop = await ask(page, 'Where is Deadmines and what loot drops there?')
+  expect(drop.answer).toContain('Edwin VanCleef')
+  expect(drop.answer).toContain('Westfall')
+  expect(drop.sources.map((source: { id: string }) => source.id)).toEqual(['items:classic-era-item-5191', 'dungeons:1'])
+  const craft = await ask(page, 'How do I craft Heavy Bronze Mace?')
+  expect(craft.answer).toContain('Blacksmithing (130)')
+  expect(craft.answer).toContain('8 × Bronze Bar')
+  await page.getByRole('link', { name: /Heavy Bronze Mace/ }).click()
+  await expect(page.getByRole('article', { name: 'Heavy Bronze Mace' }).getByText(/8 × Bronze Bar/)).toBeVisible()
+})
 
 test('keeps class browsing available when the assistant or model is offline', async ({ page }) => {
   test.skip(mode !== 'offline' && mode !== 'model-offline', 'This journey needs an unavailable assistant or model.')
