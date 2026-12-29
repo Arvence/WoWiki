@@ -1,16 +1,38 @@
 # WoWiki Assistant
 
-WoWiki Assistant is a local AI project for players browsing the WoWiki game database. The first release will help players look up and compare Classic classes. Questions, answers and the assistant interface will be in English. Answers will link to the supporting WoWiki records so players can verify the details. When the available records leave a question unanswered, the assistant will say what information is missing.
+WoWiki Assistant answers English questions about Classic Era classes, dungeons, quests, and item sources. Dungeon answers cover locations, listed level ranges, group sizes, and recorded bosses. Each answer links to the supporting record. For leveling, the Assistant asks for the player's level and faction when either is missing.
 
 ## How it works
 
 1. YARP routes a question from WoWiki to the optional .NET 10 assistant service.
 2. The assistant finds relevant records from WoWiki's public NestJS content API using names, structured fields and keyword matches.
-3. Ollama runs Qwen locally. Qwen selects fields from the retrieved records. The .NET service checks the selection against the original records and builds the English answer and source links.
+3. Ollama runs Qwen locally to select class or dungeon fields. The .NET service checks those selections against the original records. For supported quests, leveling, and loot lookups, the service filters the structured records and renders answers directly.
 
-The assistant API listens on `127.0.0.1:5300`. YARP exposes its readiness and question endpoints through WoWiki at `http://localhost:8080`. Open [the Database page](http://localhost:8080/database) and enter your question in **WoWiki AI Assistant**. The chat displays earlier turns while the page stays open. Each request is processed on its own. A citation opens the exact class record and moves focus to its heading. You can also open or reload a link such as `/database/classes?record=1` directly.
+The assistant API listens on `127.0.0.1:5300`. YARP exposes its readiness and question endpoints through WoWiki at `http://localhost:8080`. Open [the Database page](http://localhost:8080/database) and enter your question in **WoWiki AI Assistant**. The chat displays earlier turns while the page stays open. Each request is processed on its own. A citation opens the exact record and moves focus to its heading. You can also open or reload a link such as `/database/dungeons?record=1` directly.
 
 The [class corpus and evaluation](tests/fixtures/README.md) explains how the public records were captured and how to run the offline keyword-search baseline. The [embedding comparison](tests/fixtures/README.md#compare-embedding-and-hybrid-retrieval) explains why keyword search is the selected retrieval method.
+
+### Import Classic Era dungeon records
+
+The [starter catalog](../../backend/Data/catalog/classic-era-dungeons.json) adds Ragefire Chasm to the existing sample dungeon collection. Its record includes the Classic Era map ID and a source URL. Run this from the repository root to add it to the active backend SQLite database, or set `BACKEND_DATABASE_PATH` to verify the import against a separate database.
+
+```powershell
+npm --prefix backend run db:import-dungeons -- Data/catalog/classic-era-dungeons.json
+```
+
+The importer validates the whole catalog before opening SQLite. It adds missing records by ID and name, so rerunning it preserves existing records and local edits. The Assistant reads the public dungeon API after import. Dungeon records contain reference level ranges and listed bosses. Item records supply the available loot information.
+
+### Classic Era quests and loot
+
+The starter catalog has quests near level 35 for both factions in Stranglethorn Vale and Desolace, plus a Deadmines reward quest. The three item examples cover a quest reward, a boss drop, and a crafting recipe. The database links to the Classic Era references used to check those records. Fresh databases seed the catalog automatically. Add it to an existing database with this command from the repository root.
+
+```powershell
+npm.cmd --prefix backend run db:import-adventure
+```
+
+Try “Where should I quest at level 35 as Horde?”, “Which quest gives Staff of Westfall?”, “Who drops Cruel Barb?”, or “How do I craft Heavy Bronze Mace?” Leveling answers suggest available quest records within one quest level of the character's current level and display known prerequisites. Loot and quest coverage is limited to the recorded examples. The Assistant declines requests for unsupported details such as drop rates and routes through an uncovered zone.
+
+The historical class-only evaluation treated level 35 activities as out of scope. The development fixture now uses a spell training price question in that slot. Follow-up behavior for leveling is covered by the quest and loot browser test.
 
 ## Start locally
 
