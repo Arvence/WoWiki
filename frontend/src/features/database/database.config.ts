@@ -8,6 +8,7 @@ export const databaseCollections: readonly DatabaseCollection[] = [
   { id: 'dungeons', code: 'DG', title: 'Dungeons', note: 'Five-player journeys beneath Azeroth', href: '/database/dungeons', searchable: true, sections: ['Level ranges', 'Locations', 'Bosses', 'Group size'] },
   { id: 'raids', code: 'RD', title: 'Raids', note: 'The most dangerous group encounters', href: '/database/raids', searchable: true, sections: ['Raid levels', 'Locations', 'Bosses', 'Raid size'] },
   { id: 'items', code: 'IT', title: 'Items', note: 'Weapons, armor, artifacts, and rewards', href: '/database/items', searchable: true, sections: ['Item types', 'Quality', 'Item levels', 'Sources'] },
+  { id: 'quests', code: 'QT', title: 'Quests', note: 'Classic Era quests by zone, faction, and level', href: '/database/quests', searchable: true, sections: ['Zones', 'Quest givers', 'Prerequisites', 'Rewards'] },
 ]
 
 export function isDatabaseCategory(value: string | undefined): value is DatabaseCategory {
