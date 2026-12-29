@@ -10,6 +10,7 @@ import { ClassesModule } from './modules/game-data/classes/classes.module'
 import { DungeonsModule } from './modules/game-data/dungeons/dungeons.module'
 import { RaidsModule } from './modules/game-data/raids/raids.module'
 import { ItemsModule } from './modules/game-data/items/items.module'
+import { QuestsModule } from './modules/game-data/quests/quests.module'
 import { AuthModule } from './modules/auth/auth.module'
 import { ReportsModule } from './modules/reports/reports.module'
 import { StorageModule } from './modules/storage/storage.module'
@@ -26,6 +27,7 @@ import { HealthController } from './health.controller'
     DungeonsModule,
     RaidsModule,
     ItemsModule,
+    QuestsModule,
     CommentsModule,
     NewsModule,
     CommunityModule,

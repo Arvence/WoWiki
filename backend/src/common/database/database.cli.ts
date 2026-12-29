@@ -4,8 +4,10 @@ import { DatabaseService } from './database.service'
 import { verifyDemoDatabase } from './demo-database.verifier'
 import { parseDungeonCatalog } from '../../modules/game-data/dungeons/dungeon-catalog'
 import { DungeonsService } from '../../modules/game-data/dungeons/dungeons.service'
+import { ItemsService } from '../../modules/game-data/items/items.service'
+import { QuestsService } from '../../modules/game-data/quests/quests.module'
 
-type DatabaseCommand = 'clear' | 'demo' | 'import-dungeons'
+type DatabaseCommand = 'clear' | 'demo' | 'import-dungeons' | 'import-adventure'
 
 const backendRoot = resolve(__dirname, '../../..')
 const demoDatabasePath = resolveDemoDatabasePath()
@@ -23,8 +25,25 @@ function main(): void {
     case 'import-dungeons':
       importDungeons(process.argv[3])
       return
+    case 'import-adventure':
+      importAdventure()
+      return
     default:
-      throw new Error('Expected a database command: clear, demo, or import-dungeons')
+      throw new Error('Expected a database command: clear, demo, import-dungeons, or import-adventure')
+  }
+}
+
+function importAdventure(): void {
+  ensureDemoTemplateIsProtected(resolveActiveDatabasePath())
+  const database = new DatabaseService()
+  try {
+    const quests = new QuestsService(database)
+    const items = new ItemsService(database)
+    quests.importMissing()
+    items.importClassicMissing()
+    console.log('Classic Era adventure catalog import complete.')
+  } finally {
+    database.close()
   }
 }
 

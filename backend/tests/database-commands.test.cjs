@@ -73,3 +73,41 @@ test('dungeon catalog import is repeatable and preserves local records', () => {
     rmSync(temporaryDirectory, { recursive: true, force: true })
   }
 })
+
+test('the quest and item catalog can be added to a legacy database without rewriting it', () => {
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), 'wowiki-adventure-import-'))
+  const databasePath = join(temporaryDirectory, 'active.db')
+  const environment = { ...process.env, BACKEND_DATABASE_PATH: databasePath }
+  const run = (command) => execFileSync(process.execPath, ['dist/common/database/database.cli.js', command], {
+    cwd: backendRoot,
+    env: environment,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+
+  try {
+    run('demo')
+    const database = new DatabaseSync(databasePath)
+    try {
+      const collections = database.prepare('SELECT data FROM entities WHERE collection = ? ORDER BY sequence')
+      const savedDungeons = collections.all('dungeons')
+      run('import-adventure')
+      assert.deepEqual(collections.all('dungeons'), savedDungeons)
+
+      const quests = collections.all('quests').map((row) => JSON.parse(row.data))
+      const items = collections.all('items').map((row) => JSON.parse(row.data))
+      const defias = quests.find((quest) => quest.provenance.questId === 166)
+      const staff = items.find((item) => item.provenance?.itemId === 2042)
+      assert.equal(staff.acquisition.questId, defias.id)
+      assert.equal(defias.rewardOptions[0].itemId, staff.id)
+      assert.equal(items.find((item) => item.provenance?.itemId === 5191).acquisition.dungeon, 'The Deadmines')
+
+      run('import-adventure')
+      assert.deepEqual(collections.all('quests').map((row) => JSON.parse(row.data)), quests)
+      assert.deepEqual(collections.all('items').map((row) => JSON.parse(row.data)), items)
+    } finally {
+      database.close()
+    }
+  } finally {
+    rmSync(temporaryDirectory, { recursive: true, force: true })
+  }
+})
