@@ -436,7 +436,140 @@ public sealed class GroundedAnswerTests
         Assert.Fail("The request slot was not released after cancellation.");
     }
 
-    private static WebApplicationFactory<Program> CreateFactory(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? content = null, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? model = null)
+    [Fact]
+    public async Task AnswersDungeonLevelAndBossesWithTheExactDungeonCitation()
+    {
+        const string claims = """
+            {"sourceId":"dungeons:1","field":"levelRange","value":"18-23"},
+            {"sourceId":"dungeons:1","field":"bosses","value":"Edwin VanCleef"}
+            """;
+        using var factory = CreateFactory(content: Unexpected, model: (_, _) => Task.FromResult(Chat(Answered(claims))), dungeons: DungeonFixture);
+        using var client = factory.CreateClient();
+        using var response = await AskAsync(client, "What level is Deadmines, and which bosses are there?");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("answered", reply.Status);
+        Assert.Equal("The Deadmines. Listed level range: 18-23. Listed bosses: Edwin VanCleef.", reply.Answer);
+        var source = Assert.Single(reply.Sources);
+        Assert.Equal("dungeons:1", source.Id);
+        Assert.Equal("/database/dungeons?record=1", source.Href);
+        Assert.Equal(new[] { "levelRange", "bosses" }, source.Fields);
+    }
+
+    [Theory]
+    [InlineData("What level is this dungeon?", "needs_clarification")]
+    [InlineData("What is the minimum level for Deadmines?", "insufficient_evidence")]
+    [InlineData("Where is Deadmines and what loot drops there?", "insufficient_evidence")]
+    public async Task ClarifiesMissingDungeonAndDeclinesUnrecordedDetails(string question, string expectedStatus)
+    {
+        using var factory = CreateFactory(content: Unexpected, model: Unexpected, dungeons: DungeonFixture);
+        using var client = factory.CreateClient();
+        using var response = await AskAsync(client, question);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal(expectedStatus, reply.Status);
+        Assert.Empty(reply.Sources);
+    }
+
+    [Theory]
+    [InlineData("18-23")]
+    [InlineData("1-60")]
+    public async Task RejectsPartialOrInventedDungeonClaims(string levelRange)
+    {
+        var claims = $$"""{"sourceId":"dungeons:1","field":"levelRange","value":"{{levelRange}}"}""";
+        using var factory = CreateFactory(content: Unexpected, model: (_, _) => Task.FromResult(Chat(Answered(claims))), dungeons: DungeonFixture);
+        using var client = factory.CreateClient();
+        using var response = await AskAsync(client, "What level is Deadmines, and which bosses are there?");
+
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("insufficient_evidence", reply.Status);
+        Assert.Empty(reply.Sources);
+    }
+
+    private static Task<HttpResponseMessage> DungeonFixture(HttpRequestMessage _, CancellationToken __) => Task.FromResult(Json("""
+        [{"id":"1","name":"The Deadmines","location":"Westfall","levelRange":"18-23","playerLimit":5,"bosses":["Edwin VanCleef"]}]
+        """));
+
+    [Theory]
+    [InlineData("Horde", "Hunt for Yenniku", "Bookie Herod")]
+    [InlineData("Alliance", "Bookie Herod", "Hunt for Yenniku")]
+    public async Task FindsLevelingOptionsForThePlayersFaction(string faction, string expected, string otherFactionQuest)
+    {
+        using var factory = CreateFactory(content: Unexpected, model: Unexpected, quests: AdventureQuests);
+        using var client = factory.CreateClient();
+        using var response = await AskAsync(client, $"Where should I quest at level 35 as {faction}?");
+
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("answered", reply.Status);
+        Assert.Contains(expected, reply.Answer);
+        Assert.DoesNotContain(otherFactionQuest, reply.Answer);
+        Assert.All(reply.Sources, source => Assert.StartsWith("/database/quests?record=", source.Href));
+    }
+
+    [Theory]
+    [InlineData("Where should I quest at level 35?", "needs_clarification")]
+    [InlineData("Where should I quest as Horde?", "needs_clarification")]
+    [InlineData("Where should I quest at level 60 as Horde?", "insufficient_evidence")]
+    [InlineData("Where should I quest at level 35 as Horde in Tanaris?", "insufficient_evidence")]
+    [InlineData("Where should I quest at level 35 as Horde in Retail?", "insufficient_evidence")]
+    [InlineData("What is the drop rate for Cruel Barb?", "insufficient_evidence")]
+    public async Task ClarifiesLevelingInputsAndDeclinesUncoveredTopics(string question, string status)
+    {
+        using var factory = CreateFactory(content: Unexpected, model: Unexpected, quests: AdventureQuests);
+        using var client = factory.CreateClient();
+        using var response = await AskAsync(client, question);
+
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal(status, reply.Status);
+        Assert.Empty(reply.Sources);
+    }
+
+    [Fact]
+    public async Task LinksItemToItsActualRewardQuest()
+    {
+        using var factory = CreateFactory(content: Unexpected, model: Unexpected, quests: AdventureQuests, items: AdventureItems);
+        using var client = factory.CreateClient();
+        using var response = await AskAsync(client, "Which quest gives Staff of Westfall?");
+
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("answered", reply.Status);
+        Assert.Contains("The Defias Brotherhood", reply.Answer);
+        Assert.Contains("Alliance", reply.Answer);
+        Assert.Equal(new[] { "items:classic-era-item-2042", "quests:classic-era-quest-166" }, reply.Sources.Select(source => source.Id));
+    }
+
+    [Fact]
+    public async Task DoesNotCiteAnUnrelatedDungeonForLoot()
+    {
+        using var factory = CreateFactory(content: Unexpected, model: Unexpected, items: AdventureItems,
+            dungeons: (_, _) => Task.FromResult(Json("""[{"id":"1","name":"Dire Maul","playerLimit":5,"bosses":["King Gordok"]}]""")));
+        using var client = factory.CreateClient();
+        using var response = await AskAsync(client, "What loot drops from Edwin VanCleef?");
+
+        var reply = await ReadReplyAsync(response);
+        Assert.Equal("answered", reply.Status);
+        Assert.Contains("Cruel Barb", reply.Answer);
+        Assert.Equal("items:classic-era-item-5191", Assert.Single(reply.Sources).Id);
+    }
+
+    private static Task<HttpResponseMessage> AdventureQuests(HttpRequestMessage _, CancellationToken __) => Task.FromResult(Json("""
+        [
+          {"id":"classic-era-quest-581","name":"Hunt for Yenniku","zone":"Stranglethorn Vale","level":34,"requiredLevel":30,"faction":"Horde","giver":"Nimboya","objective":"Collect tusks.","rewardOptions":[]},
+          {"id":"classic-era-quest-200","name":"Bookie Herod","zone":"Stranglethorn Vale","level":35,"requiredLevel":30,"faction":"Alliance","giver":"Lieutenant Doren","objective":"Find the records.","prerequisite":"Jungle Secrets","rewardOptions":[]},
+          {"id":"classic-era-quest-166","name":"The Defias Brotherhood","zone":"Westfall","level":22,"requiredLevel":14,"faction":"Alliance","giver":"Gryan Stoutmantle","objective":"Defeat Edwin VanCleef.","dungeon":"The Deadmines","rewardOptions":[{"name":"Staff of Westfall","itemId":"classic-era-item-2042"}]}
+        ]
+        """));
+
+    private static Task<HttpResponseMessage> AdventureItems(HttpRequestMessage _, CancellationToken __) => Task.FromResult(Json("""
+        [
+          {"id":"classic-era-item-2042","name":"Staff of Westfall","type":"Staff","itemLevel":24,"requiredLevel":0,"source":"A reward option for The Defias Brotherhood","acquisition":{"kind":"quest-reward","questId":"classic-era-quest-166"}},
+          {"id":"classic-era-item-5191","name":"Cruel Barb","type":"Sword","itemLevel":24,"requiredLevel":19,"source":"Dropped by Edwin VanCleef in The Deadmines","acquisition":{"kind":"boss-drop","dungeon":"The Deadmines","boss":"Edwin VanCleef"}}
+        ]
+        """));
+
+    private static WebApplicationFactory<Program> CreateFactory(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? content = null, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? model = null, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? dungeons = null, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? quests = null, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? items = null)
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -447,12 +580,20 @@ public sealed class GroundedAnswerTests
             builder.ConfigureServices(services =>
             {
                 services.AddHttpClient(AssistantHttpClients.Content).ConfigurePrimaryHttpMessageHandler(() => new TestHandler(
-                    HttpMethod.Get, "http://content.invalid/api/classes", content ?? ((_, _) => Task.FromResult(Json(ClassData)))));
+                    HttpMethod.Get, "http://content.invalid/api/classes", content ?? ((_, _) => Task.FromResult(Json(ClassData))),
+                    new Dictionary<string, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>>
+                    {
+                        ["http://content.invalid/api/dungeons"] = dungeons ?? EmptyFeed,
+                        ["http://content.invalid/api/quests"] = quests ?? EmptyFeed,
+                        ["http://content.invalid/api/items"] = items ?? EmptyFeed,
+                    }));
                 services.AddHttpClient(AssistantHttpClients.Ollama).ConfigurePrimaryHttpMessageHandler(() => new TestHandler(
                     HttpMethod.Post, "http://model.invalid/api/chat", model ?? ((_, _) => Task.FromResult(Chat(Answered(WarriorClaim))))));
             });
         });
     }
+
+    private static Task<HttpResponseMessage> EmptyFeed(HttpRequestMessage _, CancellationToken __) => Task.FromResult(Json("[]"));
 
     private static async Task<HttpResponseMessage> PublicClassFixture(HttpRequestMessage _, CancellationToken cancellationToken) =>
         Json(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "classes.json"), cancellationToken));
@@ -474,14 +615,18 @@ public sealed class GroundedAnswerTests
 
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    private sealed class TestHandler(HttpMethod method, string destination, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+    private sealed class TestHandler(HttpMethod method, string destination, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send,
+        IReadOnlyDictionary<string, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>>? routes = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Assert.Equal(method, request.Method);
-            Assert.Equal(destination, request.RequestUri?.AbsoluteUri);
             Assert.False(request.Headers.Contains("Cookie"));
             Assert.Null(request.Headers.Authorization);
+            if (routes is not null && request.RequestUri is { } uri && routes.TryGetValue(uri.AbsoluteUri, out var route))
+                return route(request, cancellationToken);
+
+            Assert.Equal(destination, request.RequestUri?.AbsoluteUri);
             return send(request, cancellationToken);
         }
     }

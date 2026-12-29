@@ -5,7 +5,7 @@ using WoWiki.Assistant.Api.Retrieval;
 
 namespace WoWiki.Assistant.Api.Answers;
 
-internal sealed class GroundedAnswerService(ClassContentClient content, OllamaChatClient model, SemaphoreSlim requestGate, ILogger<GroundedAnswerService> logger)
+internal sealed class GroundedAnswerService(GameContentClient content, OllamaChatClient model, AdventureAnswerService adventure, SemaphoreSlim requestGate, ILogger<GroundedAnswerService> logger)
 {
     private const int MaximumFieldLength = 256;
     private const string VersionComparisonConnector = @"[^?!.]*\b(?:with|as|and|to|versus|vs\.?)\s+(?:the\s+one\s+)?(?:in\s+)?";
@@ -17,6 +17,17 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
     private static readonly Regex IncompleteClassQuestion = new(@"^\s*(?:(?:can|could)\s+you\s+tell\s+me\s+)?(?:what|how)\s+(?:does\s+)?(?:(?:a|an|the)\s+)?(?<title>[\w -]+?)\s+(?<verb>uses?|compares?)\s*[?!.]*\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex UnresolvedVersionReference = new(@"\b(?:in|and|with|compare|versus)\s+(?:that|another|the\s+other)\s+version(?=\s*(?:[?!.]*$|\b(?:as|with|to|from|against|versus)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex RetailVersionComparison = new($@"\b(?:retail\b{VersionComparisonConnector}classic\s+era|classic\s+era\b{VersionComparisonConnector}retail)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex DungeonTopic = new(@"\b(?:dungeons?|instances?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ClassTopic = new(@"\b(?:classes?|resources?|armor|roles?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex UnnamedDungeon = new(@"\b(?:this|that|the|which) (?:dungeon|instance)\s*[?!.]*\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex UnsupportedDungeonDetail = new(@"\b(?:loot|drops?|drop rates?|quests?|coordinates?|attunements?|keys?|unlock\w*|minimum|lowest|required level|level requirement|(?:level.*)?can (?:i|you|we) enter|strateg(?:y|ies)|mechanics?|how (?:do|can) (?:i|we|you) (?:beat|kill|defeat))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly (string Field, Regex Pattern)[] DungeonDetails =
+    [
+        ("levelRange", new(@"\blevels?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+        ("location", new(@"\b(?:where|location|entrance|zone)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+        ("playerLimit", new(@"\b(?:how many (?:people|players)|group size|player limit|party size|\d+[- ](?:man|player))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+        ("bosses", new(@"\bboss(?:es)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+    ];
 
     internal async Task<AssistantReply> AskAsync(string question, string correlationId, CancellationToken cancellationToken)
     {
@@ -32,8 +43,35 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
         string[] selectedIds = [];
         ModelOutput? result = null;
         var outcome = "cancelled";
+        var unnamedDungeon = UnnamedDungeon.IsMatch(question);
+        var explicitDungeon = unnamedDungeon || (DungeonTopic.IsMatch(question) && !ClassTopic.IsMatch(question));
+        var dungeonQuestion = explicitDungeon;
         try
         {
+            var adventureReply = await adventure.TryAnswerAsync(question, cancellationToken);
+            if (adventureReply is not null)
+            {
+                contentTimer.Stop();
+                selectedIds = adventureReply.Sources.Select(source => source.Id).ToArray();
+                return Track(adventureReply);
+            }
+
+            var dungeons = await GetDungeonsAsync(explicitDungeon, cancellationToken);
+            var dungeonHits = LexicalRetriever.Rank(question, dungeons.Select(DungeonSearchProjection.Create), LexicalRetriever.ResultLimit + 1)
+                .Where(hit => hit.HasExactTitle).ToArray();
+            dungeonQuestion |= dungeonHits.Length > 0;
+            if (dungeonQuestion)
+            {
+                contentTimer.Stop();
+                if (RetailVersionComparison.IsMatch(question) || UnsupportedDungeonDetail.IsMatch(question) || dungeonHits.Length > LexicalRetriever.ResultLimit)
+                    return Track(AssistantReply.InsufficientEvidence(dungeon: true));
+                if (UnresolvedVersionReference.IsMatch(question)) return Track(AssistantReply.Clarify("version"));
+                if (dungeonHits.Length == 0)
+                    return Track(unnamedDungeon ? AssistantReply.Clarify("dungeon") : AssistantReply.InsufficientEvidence(dungeon: true));
+
+                return await AnswerFromHits(dungeonHits, dungeon: true);
+            }
+
             var classes = await content.GetClassesAsync(cancellationToken);
             contentTimer.Stop();
             cancellationToken.ThrowIfCancellationRequested();
@@ -62,24 +100,7 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
                 return Track(AssistantReply.InsufficientEvidence());
             }
 
-            var hits = ranked.Take(LexicalRetriever.ResultLimit).ToArray();
-            if (hits.Any(hit => hit.Document.Title.Length > 80 || hit.Document.SourceId.Length > 64))
-            {
-                return Track(AssistantReply.InsufficientEvidence());
-            }
-
-            var records = hits.Select(hit => hit.Document with
-            {
-                Fields = hit.Document.Fields.Where(field => field.Text.Length <= MaximumFieldLength).ToArray(),
-            }).ToArray();
-            selectedIds = records.Select(record => record.SourceId).ToArray();
-            retrievalTimer.Stop();
-
-            modelTimer.Start();
-            result = await model.SelectClaimsAsync(question, records, cancellationToken);
-            modelTimer.Stop();
-            cancellationToken.ThrowIfCancellationRequested();
-            return Track(result is null ? AssistantReply.InsufficientEvidence() : BuildReply(question, result.Selection, hits, records));
+            return await AnswerFromHits(ranked.Take(LexicalRetriever.ResultLimit).ToArray(), dungeon: false);
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or JsonException or InvalidDataException or IOException)
         {
@@ -92,6 +113,27 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
             Log(correlationId, outcome, contentTimer.Elapsed.TotalMilliseconds, retrievalTimer.Elapsed.TotalMilliseconds, modelTimer.Elapsed.TotalMilliseconds, result, selectedIds);
         }
 
+        async Task<AssistantReply> AnswerFromHits(IReadOnlyList<SearchHit> hits, bool dungeon)
+        {
+            if (hits.Any(hit => hit.Document.Title.Length > 80 || hit.Document.SourceId.Length > 64))
+            {
+                return Track(AssistantReply.InsufficientEvidence(dungeon));
+            }
+
+            var records = hits.Select(hit => hit.Document with
+            {
+                Fields = hit.Document.Fields.Where(field => field.Text.Length <= MaximumFieldLength).ToArray(),
+            }).ToArray();
+            selectedIds = records.Select(record => record.SourceId).ToArray();
+            retrievalTimer.Stop();
+
+            modelTimer.Start();
+            result = await model.SelectClaimsAsync(question, records, cancellationToken, dungeon);
+            modelTimer.Stop();
+            cancellationToken.ThrowIfCancellationRequested();
+            return Track(result is null ? AssistantReply.InsufficientEvidence(dungeon) : BuildReply(question, result.Selection, hits, records, dungeon));
+        }
+
         AssistantReply Track(AssistantReply reply)
         {
             outcome = reply.Status;
@@ -99,7 +141,20 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
         }
     }
 
-    private static AssistantReply BuildReply(string question, ModelSelection selection, IReadOnlyList<SearchHit> hits, IReadOnlyList<SearchDocument> records)
+    private async Task<IReadOnlyList<DungeonRecord>> GetDungeonsAsync(bool required, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await content.GetDungeonsAsync(cancellationToken);
+        }
+        catch (Exception exception) when (!required && exception is (HttpRequestException or InvalidDataException or OperationCanceledException or IOException))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return [];
+        }
+    }
+
+    private static AssistantReply BuildReply(string question, ModelSelection selection, IReadOnlyList<SearchHit> hits, IReadOnlyList<SearchDocument> records, bool dungeon)
     {
         if (selection.Status == "needs_clarification")
         {
@@ -108,7 +163,7 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
 
         if (selection.Status == "insufficient_evidence")
         {
-            return AssistantReply.InsufficientEvidence();
+            return AssistantReply.InsufficientEvidence(dungeon);
         }
 
         var claims = new List<(SearchDocument Source, SearchField Field)>();
@@ -118,7 +173,7 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
             var field = source?.Fields.FirstOrDefault(field => field.Name == claim?.Field);
             if (source is null || field is null || field.Text != claim?.Value)
             {
-                return AssistantReply.InsufficientEvidence();
+                return AssistantReply.InsufficientEvidence(dungeon);
             }
 
             claims.Add((source, field));
@@ -126,20 +181,37 @@ internal sealed class GroundedAnswerService(ClassContentClient content, OllamaCh
 
         if (hits.Any(hit => hit.HasExactTitle && claims.All(claim => claim.Source.SourceId != hit.Document.SourceId)))
         {
-            return AssistantReply.InsufficientEvidence();
+            return AssistantReply.InsufficientEvidence(dungeon);
         }
 
-        if (HasAmbiguousClassClue(question, hits))
+        if (dungeon && DungeonDetails.Any(detail => detail.Pattern.IsMatch(question) && claims.All(claim => claim.Field.Name != detail.Field)))
+        {
+            return AssistantReply.InsufficientEvidence(dungeon: true);
+        }
+
+        if (!dungeon && HasAmbiguousClassClue(question, hits))
         {
             return AssistantReply.Clarify("class");
         }
 
-        var citedClasses = claims.GroupBy(claim => claim.Source).ToArray();
-        var answer = string.Join('\n', citedClasses.Select(group => FormatClass(group.Key.Title, group.Select(claim => claim.Field))));
-        var sources = citedClasses.Select(group => new AssistantSource(group.Key.SourceId, group.Key.Title,
-            group.Select(claim => claim.Field.Name).ToArray(), $"/database/classes?record={group.Key.SourceId["classes:".Length..]}")).ToArray();
+        var citedRecords = claims.GroupBy(claim => claim.Source).ToArray();
+        var answer = string.Join('\n', citedRecords.Select(group => dungeon
+            ? FormatDungeon(group.Key.Title, group.Select(claim => claim.Field))
+            : FormatClass(group.Key.Title, group.Select(claim => claim.Field))));
+        var collection = dungeon ? "dungeons" : "classes";
+        var sources = citedRecords.Select(group => new AssistantSource(group.Key.SourceId, group.Key.Title,
+            group.Select(claim => claim.Field.Name).ToArray(), $"/database/{collection}?record={group.Key.SourceId[(collection.Length + 1)..]}")).ToArray();
         return new AssistantReply("answered", answer, sources);
     }
+
+    private static string FormatDungeon(string name, IEnumerable<SearchField> fields) => $"{name}. " + string.Join(' ', fields.Select(field => field.Name switch
+    {
+        "location" => $"Location: {field.Text}.",
+        "levelRange" => $"Listed level range: {field.Text}.",
+        "playerLimit" => $"Up to {field.Text} players.",
+        "bosses" => $"Listed bosses: {field.Text}.",
+        _ => field.Text,
+    }));
 
     private static bool HasAmbiguousClassClue(string question, IReadOnlyList<SearchHit> hits)
     {

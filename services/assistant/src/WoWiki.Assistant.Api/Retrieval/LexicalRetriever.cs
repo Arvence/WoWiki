@@ -43,7 +43,8 @@ internal static class LexicalRetriever
         var matches = new List<SearchMatch>();
         var titleWords = Tokenize(document.Title);
         var title = string.Join(' ', titleWords);
-        var exactTitle = ContainsPhrase(question, title);
+        var exactTitle = ContainsPhrase(question, title)
+            || (document.TitleAlias is { } alias && ContainsPhrase(question, string.Join(' ', Tokenize(alias))));
         if (exactTitle)
         {
             matches.Add(new SearchMatch("name", [title], ExactTitleWeight));
