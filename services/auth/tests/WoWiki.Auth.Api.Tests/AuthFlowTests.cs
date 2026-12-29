@@ -15,6 +15,9 @@ namespace WoWiki.Auth.Api.Tests;
 
 public sealed class AuthFlowTests : IAsyncLifetime
 {
+    private const string StarterAdminPassword = "TestStarterAdmin1";
+    private const string StarterUserPassword = "TestStarterUser1";
+
     private readonly string _databasePath = Path.Combine(
         Directory.GetCurrentDirectory(),
         $"wowiki-auth-tests-{Guid.NewGuid():N}.db");
@@ -32,6 +35,71 @@ public sealed class AuthFlowTests : IAsyncLifetime
         });
 
         return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task StarterAccountsCanSignInWithTheirAssignedRoles()
+    {
+        using var factory = _factory!.WithWebHostBuilder(ConfigureStarterAccounts);
+        using var adminClient = factory.CreateClient();
+        using var userClient = factory.CreateClient();
+
+        await AssertStarterLoginAsync(adminClient, "admin@wowiki.local", StarterAdminPassword, "admin");
+        await AssertStarterLoginAsync(userClient, "user@wowiki.local", StarterUserPassword, "user");
+    }
+
+    [Fact]
+    public async Task StarterAccountsDoNotChangeAnExistingDevelopmentAccount()
+    {
+        using var client = _factory!.CreateClient();
+        var registration = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            Email = "admin@wowiki.local",
+            Password = "ExistingAccount1",
+            DisplayName = "Existing User",
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+
+        using var restarted = _factory.WithWebHostBuilder(ConfigureStarterAccounts);
+        using var restartedClient = restarted.CreateClient();
+        await AssertStarterLoginAsync(restartedClient, "admin@wowiki.local", "ExistingAccount1", "user");
+
+        await using var scope = restarted.Services.CreateAsyncScope();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Users.CountAsync());
+    }
+
+    [Fact]
+    public async Task StarterAccountsAreSkippedInProductionEvenWhenConfigured()
+    {
+        using var factory = _factory!.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            ConfigureStarterAccounts(builder);
+        });
+        using var client = factory.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { Email = "admin@wowiki.local", Password = StarterAdminPassword });
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Users.ToListAsync());
+    }
+
+    [Fact]
+    public async Task InvalidStarterUserPasswordRollsBackBothAccounts()
+    {
+        using var factory = _factory!.WithWebHostBuilder(builder =>
+        {
+            ConfigureStarterAccounts(builder);
+            builder.UseSetting("Auth:StarterUserPassword", "weak");
+        });
+        var failure = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+        Assert.Contains("Unable to create starter user account", failure.Message);
+
+        using var client = _factory.CreateClient();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        Assert.Empty(await database.Users.ToListAsync());
+        Assert.Empty(await database.UserRoles.ToListAsync());
     }
 
     [Fact]
@@ -249,6 +317,25 @@ public sealed class AuthFlowTests : IAsyncLifetime
     }
 
     private sealed record UserResponse(string Email, DateTimeOffset CreatedAtUtc, IReadOnlyCollection<string> Roles);
+
+    private static void ConfigureStarterAccounts(IWebHostBuilder builder)
+    {
+        builder.UseSetting("Auth:StarterAdminPassword", StarterAdminPassword);
+        builder.UseSetting("Auth:StarterUserPassword", StarterUserPassword);
+    }
+
+    private static async Task AssertStarterLoginAsync(HttpClient client, string email, string password, string role)
+    {
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        var session = await client.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.OK, session.StatusCode);
+        var user = await session.Content.ReadFromJsonAsync<UserResponse>();
+        Assert.NotNull(user);
+        Assert.Equal(email, user.Email);
+        Assert.Equal(role, Assert.Single(user.Roles));
+    }
 
     private sealed class RejectRoleAssignmentValidator(bool throwOnFailure) : IUserValidator<ApplicationUser>
     {
